@@ -14,3 +14,47 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Returns all approved BTC apps in the directory
+ * @summary List all apps
+ */
+export const ListAppsResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  description: zod.string(),
+  url: zod.string(),
+  category: zod.string(),
+  logoUrl: zod.string().optional(),
+  submittedAt: zod.date(),
+});
+export const ListAppsResponse = zod.array(ListAppsResponseItem);
+
+/**
+ * Submit a BTC app for inclusion in the directory
+ * @summary Submit a new app
+ */
+export const SubmitAppBody = zod.object({
+  name: zod.string(),
+  description: zod.string(),
+  url: zod.string(),
+  category: zod.string(),
+  logoUrl: zod.string().optional(),
+});
+
+/**
+ * @summary Get an app by ID
+ */
+export const GetAppParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetAppResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  description: zod.string(),
+  url: zod.string(),
+  category: zod.string(),
+  logoUrl: zod.string().optional(),
+  submittedAt: zod.date(),
+});

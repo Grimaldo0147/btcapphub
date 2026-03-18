@@ -5,18 +5,21 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type { App, Error, HealthStatus, SubmitApp } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -92,6 +95,234 @@ export function useHealthCheck<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getHealthCheckQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Returns all approved BTC apps in the directory
+ * @summary List all apps
+ */
+export const getListAppsUrl = () => {
+  return `/api/apps`;
+};
+
+export const listApps = async (options?: RequestInit): Promise<App[]> => {
+  return customFetch<App[]>(getListAppsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAppsQueryKey = () => {
+  return [`/api/apps`] as const;
+};
+
+export const getListAppsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listApps>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listApps>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAppsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listApps>>> = ({
+    signal,
+  }) => listApps({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listApps>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAppsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listApps>>
+>;
+export type ListAppsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all apps
+ */
+
+export function useListApps<
+  TData = Awaited<ReturnType<typeof listApps>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof listApps>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAppsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Submit a BTC app for inclusion in the directory
+ * @summary Submit a new app
+ */
+export const getSubmitAppUrl = () => {
+  return `/api/apps`;
+};
+
+export const submitApp = async (
+  submitApp: SubmitApp,
+  options?: RequestInit,
+): Promise<App> => {
+  return customFetch<App>(getSubmitAppUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(submitApp),
+  });
+};
+
+export const getSubmitAppMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitApp>>,
+    TError,
+    { data: BodyType<SubmitApp> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof submitApp>>,
+  TError,
+  { data: BodyType<SubmitApp> },
+  TContext
+> => {
+  const mutationKey = ["submitApp"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof submitApp>>,
+    { data: BodyType<SubmitApp> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return submitApp(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SubmitAppMutationResult = NonNullable<
+  Awaited<ReturnType<typeof submitApp>>
+>;
+export type SubmitAppMutationBody = BodyType<SubmitApp>;
+export type SubmitAppMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Submit a new app
+ */
+export const useSubmitApp = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitApp>>,
+    TError,
+    { data: BodyType<SubmitApp> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof submitApp>>,
+  TError,
+  { data: BodyType<SubmitApp> },
+  TContext
+> => {
+  return useMutation(getSubmitAppMutationOptions(options));
+};
+
+/**
+ * @summary Get an app by ID
+ */
+export const getGetAppUrl = (id: number) => {
+  return `/api/apps/${id}`;
+};
+
+export const getApp = async (
+  id: number,
+  options?: RequestInit,
+): Promise<App> => {
+  return customFetch<App>(getGetAppUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAppQueryKey = (id: number) => {
+  return [`/api/apps/${id}`] as const;
+};
+
+export const getGetAppQueryOptions = <
+  TData = Awaited<ReturnType<typeof getApp>>,
+  TError = ErrorType<Error>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getApp>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAppQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getApp>>> = ({
+    signal,
+  }) => getApp(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getApp>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetAppQueryResult = NonNullable<Awaited<ReturnType<typeof getApp>>>;
+export type GetAppQueryError = ErrorType<Error>;
+
+/**
+ * @summary Get an app by ID
+ */
+
+export function useGetApp<
+  TData = Awaited<ReturnType<typeof getApp>>,
+  TError = ErrorType<Error>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getApp>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAppQueryOptions(id, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

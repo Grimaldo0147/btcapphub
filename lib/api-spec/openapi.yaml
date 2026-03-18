@@ -1,6 +1,5 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
   description: API specification
@@ -10,6 +9,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: apps
+    description: BTC app directory operations
 paths:
   /healthz:
     get:
@@ -24,6 +25,63 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /apps:
+    get:
+      operationId: listApps
+      tags: [apps]
+      summary: List all apps
+      description: Returns all approved BTC apps in the directory
+      responses:
+        "200":
+          description: List of apps
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/App"
+    post:
+      operationId: submitApp
+      tags: [apps]
+      summary: Submit a new app
+      description: Submit a BTC app for inclusion in the directory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitApp"
+      responses:
+        "201":
+          description: App submitted successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/App"
+  /apps/{id}:
+    get:
+      operationId: getApp
+      tags: [apps]
+      summary: Get an app by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: App details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/App"
+        "404":
+          description: App not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +91,53 @@ components:
           type: string
       required:
         - status
-
+    App:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        url:
+          type: string
+        category:
+          type: string
+        logoUrl:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - description
+        - url
+        - category
+        - submittedAt
+    SubmitApp:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        url:
+          type: string
+        category:
+          type: string
+        logoUrl:
+          type: string
+      required:
+        - name
+        - description
+        - url
+        - category
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message

@@ -8,3 +8,25 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface App {
+  id: number;
+  name: string;
+  description: string;
+  url: string;
+  category: string;
+  logoUrl?: string;
+  submittedAt: string;
+}
+
+export interface SubmitApp {
+  name: string;
+  description: string;
+  url: string;
+  category: string;
+  logoUrl?: string;
+}
+
+export interface Error {
+  message: string;
+}

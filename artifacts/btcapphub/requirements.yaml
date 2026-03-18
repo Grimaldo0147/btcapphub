@@ -1,0 +1,19 @@
+packages:
+  "framer-motion": "Smooth animations and page transitions"
+  "react-hook-form": "Form state management"
+  "@hookform/resolvers": "Zod integration for form validation"
+  "zod": "Schema validation"
+  "clsx": "Utility for conditionally joining classNames"
+  "tailwind-merge": "Utility for merging tailwind classes without style conflicts"
+
+images:
+  - path: "artifacts/btcapphub/public/images/hero-bg.png"
+    description: "Dark, sleek abstract mesh background with subtle glowing Bitcoin orange (hex #F7931A) light leaks and deep charcoal structural elements, professional and modern"
+    aspect_ratio: "16:9"
+  - path: "artifacts/btcapphub/public/images/logo.png"
+    description: "Minimalist modern geometric icon representing a hub or nexus, utilizing Bitcoin orange and white on a transparent background, clean vector style"
+    aspect_ratio: "1:1"
+
+notes:
+  - Using generated React Query hooks from @workspace/api-client-react
+  - Assuming UI components like button, input, badge exist in src/components/ui

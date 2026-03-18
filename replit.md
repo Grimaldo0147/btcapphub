@@ -16,6 +16,23 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
 
+## Artifacts
+
+### BTCAppHub (`artifacts/btcapphub`, `@workspace/btcapphub`)
+React + Vite Bitcoin app directory with three pages:
+- **Homepage** (`/`) — Hero, features section, and latest apps grid
+- **Apps page** (`/apps`) — Searchable/filterable directory of all BTC apps
+- **Submit page** (`/submit`) — Form to submit new apps
+
+### API Server (`artifacts/api-server`)
+Express API with routes:
+- `GET /api/apps` — List all approved apps
+- `POST /api/apps` — Submit a new app
+- `GET /api/apps/:id` — Get a specific app
+
+### Database Schema
+- `apps` table: id, name, description, url, category, logo_url, submitted_at
+
 ## Structure
 
 ```text
