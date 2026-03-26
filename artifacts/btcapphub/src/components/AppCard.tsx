@@ -1,74 +1,53 @@
-import { App } from "@workspace/api-client-react";
-import { ExternalLink, ArrowRight, Layers } from "lucide-react";
-import { motion } from "framer-motion";
-import { cn } from "@/lib/utils";
+import { Link } from "react-router-dom";
+import { useState } from "react";
+import { AppItem } from "../types";
 
-interface AppCardProps {
-  app: App;
-  index?: number;
-}
+export default function AppCard({ app }: { app: AppItem }) {
+  const [imageFailed, setImageFailed] = useState(false);
 
-const categoryColors: Record<string, string> = {
-  Wallets: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-  Lightning: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20",
-  Mining: "bg-stone-500/10 text-stone-400 border-stone-500/20",
-  Trading: "bg-green-500/10 text-green-400 border-green-500/20",
-  Education: "bg-purple-500/10 text-purple-400 border-purple-500/20",
-  Tools: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
-  DeFi: "bg-pink-500/10 text-pink-400 border-pink-500/20",
-  Other: "bg-gray-500/10 text-gray-400 border-gray-500/20",
-};
-
-export function AppCard({ app, index = 0 }: AppCardProps) {
-  const badgeClass = categoryColors[app.category] || categoryColors.Other;
+  const showImage = !!app.logoImage && !imageFailed;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: index * 0.05 }}
-      className="group relative flex flex-col h-full bg-card rounded-2xl border border-border overflow-hidden hover-lift"
-    >
-      {/* Subtle top gradient line */}
-      <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-primary/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-      
-      <div className="p-6 flex flex-col flex-grow">
-        <div className="flex items-start justify-between mb-4">
-          <div className="w-14 h-14 rounded-2xl bg-secondary border border-border flex items-center justify-center overflow-hidden shrink-0 shadow-inner">
-            {app.logoUrl ? (
-              <img src={app.logoUrl} alt={`${app.name} logo`} className="w-full h-full object-cover" />
-            ) : (
-              <Layers className="w-6 h-6 text-muted-foreground" />
-            )}
-          </div>
-          
-          <span className={cn("text-xs font-semibold px-3 py-1 rounded-full border", badgeClass)}>
-            {app.category}
-          </span>
+    <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 transition hover:border-orange-400/30 hover:bg-white/[0.06]">
+      <div className="flex items-start gap-4">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-orange-500/20 bg-orange-500/10">
+          {showImage ? (
+            <img
+              src={app.logoImage}
+              alt={`${app.name} logo`}
+              className="h-full w-full object-cover"
+              onError={() => setImageFailed(true)}
+            />
+          ) : (
+            <span className="text-sm font-bold text-orange-300">
+              {app.logo || app.name.charAt(0).toUpperCase()}
+            </span>
+          )}
         </div>
-        
-        <h3 className="font-display text-xl font-bold text-foreground mb-2 group-hover:text-primary transition-colors">
-          {app.name}
-        </h3>
-        
-        <p className="text-sm text-muted-foreground line-clamp-3 mb-6 flex-grow">
-          {app.description}
-        </p>
-        
-        <div className="mt-auto pt-4 border-t border-border flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">
-            Added {new Date(app.submittedAt).toLocaleDateString()}
-          </span>
-          <a
-            href={app.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1.5 text-sm font-medium text-foreground hover:text-primary transition-colors"
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="truncate text-lg font-semibold text-white">
+              {app.name}
+            </h2>
+
+            <span className="rounded-full bg-orange-500/10 px-3 py-1 text-xs text-orange-300">
+              {app.category}
+            </span>
+          </div>
+
+          <p className="mt-2 text-sm leading-6 text-white/68">
+            {app.description}
+          </p>
+
+          <Link
+            to={`/apps/${app.slug}`}
+            className="mt-4 inline-block rounded-full border border-white/10 px-4 py-2 text-sm font-medium text-white transition hover:border-orange-400 hover:text-orange-300"
           >
-            Visit <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </a>
+            View app
+          </Link>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

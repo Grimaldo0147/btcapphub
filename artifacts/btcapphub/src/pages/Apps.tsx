@@ -1,104 +1,165 @@
-import { useState, useMemo } from "react";
-import { useListApps } from "@workspace/api-client-react";
-import { Search, Filter, AppWindow } from "lucide-react";
-import { AppCard } from "@/components/AppCard";
-import { cn } from "@/lib/utils";
+import { useEffect, useMemo, useState } from "react";
+import Layout from "../components/Layout";
+import AppCard from "../components/AppCard";
+import { defaultApps } from "../data/apps";
+import { AppItem } from "../types";
+import { supabase } from "../lib/supabase";
 
-const CATEGORIES = ["All", "Wallets", "Lightning", "Mining", "Trading", "Education", "Tools", "DeFi", "Other"];
+const categories = [
+  "All",
+  "DeFi",
+  "Wallets",
+  "NFTs",
+  "Gaming",
+  "Infrastructure",
+  "Analytics",
+  "Education",
+  "Developer Tools",
+];
 
-export function Apps() {
-  const { data: apps, isLoading } = useListApps();
+type SupabaseAppRow = {
+  id: number;
+  name: string;
+  slug: string;
+  category: string;
+  short_description: string;
+  full_description: string;
+  website_url: string;
+  x_url: string;
+  logo_url: string | null;
+  audit_status: "Audited" | "Not Audited" | "Unknown";
+  risk_level: "Low" | "Medium" | "High" | "Unknown";
+  featured: boolean;
+  status: "pending" | "approved" | "rejected";
+  created_at: string;
+};
+
+function mapRowToApp(row: SupabaseAppRow): AppItem {
+  return {
+    name: row.name,
+    slug: row.slug,
+    logo: row.name.charAt(0).toUpperCase(),
+    logoImage: row.logo_url || "",
+    category: row.category,
+    description: row.short_description,
+    fullDescription: row.full_description,
+    website: row.website_url,
+    xUrl: row.x_url,
+    featured: row.featured,
+    auditStatus: row.audit_status,
+    riskLevel: row.risk_level,
+    createdAt: new Date(row.created_at).getTime(),
+  };
+}
+
+export default function Apps() {
   const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [category, setCategory] = useState("All");
+  const [apps, setApps] = useState<AppItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const filteredApps = useMemo(() => {
-    if (!apps) return [];
-    
-    return apps.filter(app => {
-      const matchesSearch = app.name.toLowerCase().includes(search.toLowerCase()) || 
-                            app.description.toLowerCase().includes(search.toLowerCase());
-      const matchesCategory = selectedCategory === "All" || app.category === selectedCategory;
-      
-      return matchesSearch && matchesCategory;
-    }).sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
-  }, [apps, search, selectedCategory]);
+  useEffect(() => {
+    async function fetchApps() {
+      setLoading(true);
+      setError("");
+
+      const { data, error } = await supabase
+        .from("apps")
+        .select("*")
+        .eq("status", "approved")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        setError(error.message);
+        setApps(defaultApps);
+        setLoading(false);
+        return;
+      }
+
+      const mappedApps = (data as SupabaseAppRow[]).map(mapRowToApp);
+      setApps(mappedApps.length > 0 ? mappedApps : defaultApps);
+      setLoading(false);
+    }
+
+    fetchApps();
+  }, []);
+
+  const filtered = useMemo(() => {
+    return apps.filter((app) => {
+      const matchCategory = category === "All" || app.category === category;
+
+      const q = search.trim().toLowerCase();
+      const matchSearch =
+        q === "" ||
+        app.name.toLowerCase().includes(q) ||
+        app.category.toLowerCase().includes(q) ||
+        app.description.toLowerCase().includes(q);
+
+      return matchCategory && matchSearch;
+    });
+  }, [search, category, apps]);
 
   return (
-    <div className="min-h-screen pt-28 pb-24">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        <div className="mb-12">
-          <h1 className="font-display text-4xl font-bold mb-4">App Directory</h1>
-          <p className="text-muted-foreground text-lg max-w-2xl">
-            Explore the ecosystem. Find exactly what you need to interact with the Bitcoin network.
+    <Layout>
+      <div className="mx-auto max-w-6xl px-6 py-16">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold">Apps</h1>
+          <p className="mt-2 text-white/68">
+            Browse apps in the BTCAppHub directory.
           </p>
+          <p className="mt-2 text-sm text-orange-300">
+            Total: {apps.length} | Showing: {filtered.length}
+          </p>
+          {error ? (
+            <p className="mt-2 text-sm text-red-300">
+              Could not load Supabase apps. Showing fallback data.
+            </p>
+          ) : null}
         </div>
 
-        {/* Filters and Search Bar */}
-        <div className="glass-panel p-4 rounded-2xl mb-10 flex flex-col lg:flex-row gap-4 justify-between items-start lg:items-center sticky top-24 z-30 shadow-2xl shadow-black/50">
-          <div className="relative w-full lg:w-96">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Search apps, wallets, tools..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-background border-2 border-border rounded-xl pl-10 pr-4 py-3 text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
-            />
-          </div>
-          
-          <div className="flex items-center gap-2 overflow-x-auto w-full lg:w-auto pb-2 lg:pb-0 hide-scrollbar scroll-smooth">
-            <Filter className="w-4 h-4 text-muted-foreground mr-2 shrink-0 hidden sm:block" />
-            {CATEGORIES.map(category => (
+        <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+          <input
+            placeholder="Search apps..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full rounded-2xl border border-white/10 bg-neutral-900 px-4 py-3 text-white outline-none placeholder:text-white/35"
+          />
+
+          <div className="mt-4 flex flex-wrap gap-3">
+            {categories.map((c) => (
               <button
-                key={category}
-                onClick={() => setSelectedCategory(category)}
-                className={cn(
-                  "shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 border",
-                  selectedCategory === category
-                    ? "bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20"
-                    : "bg-background text-muted-foreground border-border hover:border-primary/50 hover:text-foreground"
-                )}
+                key={c}
+                type="button"
+                onClick={() => setCategory(c)}
+                className={`rounded-full px-4 py-2 text-sm transition ${
+                  c === category
+                    ? "bg-orange-500 text-white hover:bg-orange-400"
+                    : "border border-white/10 bg-white/5 text-white/75 hover:border-orange-400/30 hover:text-orange-300"
+                }`}
               >
-                {category}
+                {c}
               </button>
             ))}
           </div>
         </div>
 
-        {/* Results */}
-        {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-              <div key={i} className="h-[280px] bg-card/50 animate-pulse rounded-2xl border border-border" />
-            ))}
-          </div>
-        ) : filteredApps.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filteredApps.map((app, i) => (
-              <AppCard key={app.id} app={app} index={i} />
-            ))}
+        {loading ? (
+          <div className="mt-8 rounded-3xl border border-white/10 bg-white/[0.04] p-6 text-white/70">
+            Loading apps...
           </div>
         ) : (
-          <div className="py-32 flex flex-col items-center justify-center text-center bg-card/30 rounded-3xl border border-dashed border-border">
-            <div className="w-16 h-16 rounded-full bg-secondary flex items-center justify-center mb-4">
-              <AppWindow className="w-8 h-8 text-muted-foreground" />
-            </div>
-            <h3 className="font-display text-xl font-semibold mb-2">No apps found</h3>
-            <p className="text-muted-foreground max-w-sm">
-              We couldn't find any apps matching your current search or category filters.
-            </p>
-            {(search || selectedCategory !== "All") && (
-              <button
-                onClick={() => { setSearch(""); setSelectedCategory("All"); }}
-                className="mt-6 text-primary hover:underline font-medium"
-              >
-                Clear all filters
-              </button>
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {filtered.length > 0 ? (
+              filtered.map((app) => <AppCard key={app.slug} app={app} />)
+            ) : (
+              <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 text-white/70">
+                No apps found.
+              </div>
             )}
           </div>
         )}
       </div>
-    </div>
+    </Layout>
   );
 }

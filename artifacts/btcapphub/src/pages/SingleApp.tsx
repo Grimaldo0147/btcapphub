@@ -1,0 +1,237 @@
+import { useEffect, useState } from "react";
+import { useParams, Link } from "react-router-dom";
+import Layout from "../components/Layout";
+import { supabase } from "../lib/supabase";
+
+type AppRow = {
+  id: number;
+  name: string;
+  slug: string;
+  category: string;
+  short_description: string;
+  full_description: string;
+  website_url: string;
+  x_url: string;
+  logo_url: string | null;
+  audit_status: string;
+  risk_level: string;
+  featured: boolean;
+  status: string;
+  created_at: string;
+};
+
+function getRiskColor(riskLevel: string) {
+  switch (riskLevel) {
+    case "Low":
+      return "text-green-300 border-green-500/20 bg-green-500/10";
+    case "Medium":
+      return "text-yellow-300 border-yellow-500/20 bg-yellow-500/10";
+    case "High":
+      return "text-red-300 border-red-500/20 bg-red-500/10";
+    default:
+      return "text-white/70 border-white/10 bg-white/5";
+  }
+}
+
+function getAuditColor(auditStatus: string) {
+  switch (auditStatus) {
+    case "Audited":
+      return "text-green-300 border-green-500/20 bg-green-500/10";
+    case "Not Audited":
+      return "text-red-300 border-red-500/20 bg-red-500/10";
+    default:
+      return "text-white/70 border-white/10 bg-white/5";
+  }
+}
+
+export default function SingleApp() {
+  const { slug } = useParams();
+  const [app, setApp] = useState<AppRow | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => {
+    async function fetchApp() {
+      setLoading(true);
+
+      const { data, error } = await supabase
+        .from("apps")
+        .select("*")
+        .eq("slug", slug)
+        .eq("status", "approved")
+        .single();
+
+      if (!error && data) {
+        setApp(data as AppRow);
+      } else {
+        setApp(null);
+      }
+
+      setLoading(false);
+    }
+
+    if (slug) fetchApp();
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <Layout>
+        <div className="mx-auto max-w-4xl px-6 py-16">
+          <p className="text-white/70">Loading app...</p>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (!app) {
+    return (
+      <Layout>
+        <div className="mx-auto max-w-4xl px-6 py-16">
+          <h1 className="text-3xl font-bold">App not found</h1>
+          <Link to="/apps" className="mt-6 inline-block text-orange-400">
+            Back to apps
+          </Link>
+        </div>
+      </Layout>
+    );
+  }
+
+  const showImage = !!app.logo_url && !imageFailed;
+
+  return (
+    <Layout>
+      <div className="mx-auto max-w-4xl px-6 py-16">
+        <Link
+          to="/apps"
+          className="mb-8 inline-block text-sm text-orange-400 transition hover:text-orange-300"
+        >
+          ← Back to apps
+        </Link>
+
+        <div className="rounded-[32px] border border-white/10 bg-white/[0.04] p-8 shadow-[0_10px_50px_rgba(255,255,255,0.03)]">
+          <div className="flex items-start gap-5">
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-3xl border border-orange-500/20 bg-orange-500/10">
+              {showImage ? (
+                <img
+                  src={app.logo_url!}
+                  alt={`${app.name} logo`}
+                  className="h-full w-full object-cover"
+                  onError={() => setImageFailed(true)}
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-2xl font-bold text-orange-300">
+                  {app.name.charAt(0).toUpperCase()}
+                </div>
+              )}
+            </div>
+
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium text-orange-300">
+                  {app.category}
+                </span>
+
+                {app.featured && (
+                  <span className="rounded-full border border-orange-500/30 bg-orange-500/20 px-3 py-1 text-xs text-orange-300">
+                    ⭐ Featured
+                  </span>
+                )}
+              </div>
+
+              <h1 className="mt-2 text-4xl font-bold leading-tight sm:text-5xl">
+                {app.name}
+              </h1>
+
+              <p className="mt-2 text-xs text-white/40">
+                Added {new Date(app.created_at).toLocaleDateString()}
+              </p>
+
+              <p className="mt-4 text-lg text-white/80">
+                {app.short_description}
+              </p>
+
+              <p className="mt-4 max-w-2xl text-base leading-8 text-white/72">
+                {app.full_description}
+              </p>
+
+              <div className="mt-6">
+                <a
+                  href={app.website_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center rounded-full bg-orange-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-orange-400"
+                >
+                  Open App →
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-8 rounded-3xl border border-white/10 bg-black/20 p-6">
+            <h2 className="text-lg font-semibold">Trust Summary</h2>
+
+            <div className="mt-4 flex flex-wrap gap-3">
+              <span
+                className={`rounded-full border px-4 py-2 text-sm ${getAuditColor(
+                  app.audit_status
+                )}`}
+              >
+                Audit: {app.audit_status}
+              </span>
+
+              <span
+                className={`rounded-full border px-4 py-2 text-sm ${getRiskColor(
+                  app.risk_level
+                )}`}
+              >
+                Risk: {app.risk_level}
+              </span>
+            </div>
+
+            <p className="mt-4 text-sm leading-6 text-white/55">
+              These signals help you quickly evaluate risk before interacting.
+              Always verify contracts and do your own research.
+            </p>
+          </div>
+
+          <div className="mt-8 rounded-3xl border border-white/10 bg-black/20 p-6">
+            <h2 className="text-lg font-semibold">Official Links</h2>
+
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+              <a
+                href={app.website_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center rounded-full bg-orange-500 px-5 py-3 text-sm font-medium text-white transition hover:bg-orange-400"
+              >
+                Visit Website
+              </a>
+
+              <a
+                href={app.x_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center rounded-full border border-white/10 px-5 py-3 text-sm font-medium text-white transition hover:border-orange-400 hover:text-orange-300"
+              >
+                View on X
+              </a>
+            </div>
+          </div>
+
+          <div className="mt-12">
+            <h2 className="mb-4 text-xl font-semibold">
+              More in {app.category}
+            </h2>
+
+            <Link
+              to={`/apps`}
+              className="text-sm text-orange-400 hover:underline"
+            >
+              View more →
+            </Link>
+          </div>
+        </div>
+      </div>
+    </Layout>
+  );
+}
