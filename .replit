@@ -1,33 +1,39 @@
-modules = ["nodejs-24", "postgresql-16"]
+run = "pnpm dev"
 
-[[artifacts]]
-id = "artifacts/api-server"
+entrypoint = "index.html"
+modules = ["nodejs-20"]
 
-[[artifacts]]
-id = "artifacts/mockup-sandbox"
+[nix]
+channel = "stable-24_05"
 
 [deployment]
-router = "application"
 deploymentTarget = "autoscale"
-
-[deployment.postBuild]
-args = ["pnpm", "store", "prune"]
-env = { "CI" = "true" }
+run = ["sh", "-c", "pnpm install && pnpm build && pnpm start"]
 
 [workflows]
 runButton = "Project"
 
-[agent]
-stack = "PNPM_WORKSPACE"
-expertMode = true
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
 
-[postMerge]
-path = "scripts/post-merge.sh"
-timeoutMs = 20000
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Start application"
 
-[nix]
-channel = "stable-25_05"
+[[workflows.workflow]]
+name = "Start application"
+author = "agent"
 
-[[deployment.rewrites]]
-from = "/*"
-to = "/index.html"
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm dev"
+waitForPort = 5173
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[ports]]
+localPort = 5173
+externalPort = 80
