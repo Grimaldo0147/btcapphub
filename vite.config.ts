@@ -52,6 +52,13 @@ export default defineConfig({
       strict: true,
       deny: ["**/.*"],
     },
+    watch: {
+      ignored: [
+        "**/node_modules/**",
+        "**/.local/share/pnpm/**",
+        "**/dist/**",
+      ],
+    },
   },
   preview: {
     port,
