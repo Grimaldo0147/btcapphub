@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import Layout from "../components/Layout";
 import { supabase } from "../lib/supabase";
+import { trackView } from "../lib/trackView";
 
 type AppRow = {
   id: number;
@@ -62,7 +63,9 @@ export default function SingleApp() {
         .single();
 
       if (!error && data) {
-        setApp(data as AppRow);
+        const row = data as AppRow;
+        setApp(row);
+        trackView(row.id);
       } else {
         setApp(null);
       }
