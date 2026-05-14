@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import Layout from "../components/Layout";
 import { supabase } from "../lib/supabase";
 import { trackView } from "../lib/trackView";
 import { trackClick } from "../lib/trackClick";
+import { useWallet } from "../context/WalletContext";
+import { isFavorited, addFavorite, removeFavorite } from "../lib/favorites";
 
 type AppRow = {
   id: number;
@@ -49,9 +51,12 @@ function getAuditColor(auditStatus: string) {
 
 export default function SingleApp() {
   const { slug } = useParams();
+  const { address, connected, connectWallet } = useWallet();
   const [app, setApp] = useState<AppRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [imageFailed, setImageFailed] = useState(false);
+  const [favorited, setFavorited] = useState(false);
+  const [favLoading, setFavLoading] = useState(false);
 
   useEffect(() => {
     async function fetchApp() {
@@ -77,6 +82,28 @@ export default function SingleApp() {
 
     if (slug) fetchApp();
   }, [slug]);
+
+  useEffect(() => {
+    if (!address || !app) return;
+    isFavorited(address, app.id).then(setFavorited);
+  }, [address, app]);
+
+  const toggleFavorite = useCallback(async () => {
+    if (!connected) {
+      connectWallet();
+      return;
+    }
+    if (!app || !address) return;
+    setFavLoading(true);
+    if (favorited) {
+      await removeFavorite(address, app.id);
+      setFavorited(false);
+    } else {
+      await addFavorite(address, app.id);
+      setFavorited(true);
+    }
+    setFavLoading(false);
+  }, [connected, connectWallet, app, address, favorited]);
 
   if (loading) {
     return (
@@ -165,7 +192,7 @@ export default function SingleApp() {
                 {app.full_description}
               </p>
 
-              <div className="mt-6">
+              <div className="mt-6 flex flex-wrap items-center gap-3">
                 <a
                   href={app.website_url}
                   target="_blank"
@@ -175,6 +202,31 @@ export default function SingleApp() {
                 >
                   Open App →
                 </a>
+
+                <button
+                  onClick={toggleFavorite}
+                  disabled={favLoading}
+                  title={
+                    connected
+                      ? favorited
+                        ? "Remove from saved"
+                        : "Save this app"
+                      : "Connect wallet to save"
+                  }
+                  className={`inline-flex items-center gap-2 rounded-full border px-5 py-3 text-sm font-medium transition disabled:opacity-50 ${
+                    favorited
+                      ? "border-orange-500/50 bg-orange-500/20 text-orange-300 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
+                      : "border-white/10 bg-white/5 text-white/70 hover:border-orange-500/30 hover:text-orange-300"
+                  }`}
+                >
+                  {favLoading ? (
+                    <span className="animate-spin">⟳</span>
+                  ) : favorited ? (
+                    "🔖 Saved"
+                  ) : (
+                    "🔖 Save"
+                  )}
+                </button>
               </div>
             </div>
           </div>
