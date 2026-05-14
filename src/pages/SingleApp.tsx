@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import Layout from "../components/Layout";
 import { supabase } from "../lib/supabase";
 import { trackView } from "../lib/trackView";
+import { trackClick } from "../lib/trackClick";
 
 type AppRow = {
   id: number;
@@ -163,6 +164,7 @@ export default function SingleApp() {
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center justify-center rounded-full bg-orange-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-orange-400"
+                  onClick={() => trackClick(app.id)}
                 >
                   Open App →
                 </a>
@@ -206,6 +208,7 @@ export default function SingleApp() {
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center justify-center rounded-full bg-orange-500 px-5 py-3 text-sm font-medium text-white transition hover:bg-orange-400"
+                onClick={() => trackClick(app.id)}
               >
                 Visit Website
               </a>
