@@ -27,6 +27,7 @@ type SupabaseAppRow = {
 type AppStat = {
   app_id: number;
   views: number;
+  clicks: number;
   updated_at: string;
 };
 
@@ -34,6 +35,7 @@ type AppEntry = {
   app: AppItem;
   dbId: number;
   views: number;
+  clicks: number;
 };
 
 function mapRowToApp(row: SupabaseAppRow): AppItem {
@@ -211,7 +213,7 @@ export default function Home() {
           .order("created_at", { ascending: false }),
         supabase
           .from("app_stats")
-          .select("app_id, views, updated_at"),
+          .select("app_id, views, clicks, updated_at"),
       ]);
 
       if (appsResult.error) {
@@ -226,16 +228,21 @@ export default function Home() {
       const rows = (appsResult.data as SupabaseAppRow[]);
       const stats = (statsResult.data as AppStat[]) ?? [];
 
-      const statsById = new Map<number, number>();
-      stats.forEach((s) => statsById.set(s.app_id, s.views ?? 0));
+      const statsByIdViews = new Map<number, number>();
+      const statsByIdClicks = new Map<number, number>();
+      stats.forEach((s) => {
+        statsByIdViews.set(s.app_id, s.views ?? 0);
+        statsByIdClicks.set(s.app_id, s.clicks ?? 0);
+      });
 
       const mapped: AppEntry[] = rows.map((row) => ({
         app: mapRowToApp(row),
         dbId: row.id,
-        views: statsById.get(row.id) ?? 0,
+        views: statsByIdViews.get(row.id) ?? 0,
+        clicks: statsByIdClicks.get(row.id) ?? 0,
       }));
 
-      setEntries(mapped.length > 0 ? mapped : defaultApps.map((app) => ({ app, dbId: 0, views: 0 })));
+      setEntries(mapped.length > 0 ? mapped : defaultApps.map((app) => ({ app, dbId: 0, views: 0, clicks: 0 })));
       setLoading(false);
     }
 
@@ -246,7 +253,10 @@ export default function Home() {
 
   const trendingToday = useMemo(() => {
     return [...entries]
-      .sort((a, b) => b.views - a.views)
+      .sort((a, b) => {
+        if (b.clicks !== a.clicks) return b.clicks - a.clicks;
+        return b.views - a.views;
+      })
       .slice(0, 3);
   }, [entries]);
 
