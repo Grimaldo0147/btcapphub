@@ -27,9 +27,19 @@ export default function AppCard({ app }: { app: AppItem }) {
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="truncate text-lg font-semibold text-white">
-              {app.name}
-            </h2>
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="truncate text-lg font-semibold text-white">
+                {app.name}
+              </h2>
+              {app.verified && (
+                <span
+                  title="Verified"
+                  className="flex shrink-0 items-center gap-1 rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-blue-300"
+                >
+                  ✓ Verified
+                </span>
+              )}
+            </div>
 
             <span className="rounded-full bg-orange-500/10 px-3 py-1 text-xs text-orange-300">
               {app.category}

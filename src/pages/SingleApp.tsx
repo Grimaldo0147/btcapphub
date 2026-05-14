@@ -18,6 +18,7 @@ type AppRow = {
   audit_status: string;
   risk_level: string;
   featured: boolean;
+  verified: boolean;
   status: string;
   created_at: string;
 };
@@ -138,6 +139,12 @@ export default function SingleApp() {
                 {app.featured && (
                   <span className="rounded-full border border-orange-500/30 bg-orange-500/20 px-3 py-1 text-xs text-orange-300">
                     ⭐ Featured
+                  </span>
+                )}
+
+                {app.verified && (
+                  <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-300">
+                    ✓ Verified
                   </span>
                 )}
               </div>

@@ -19,6 +19,7 @@ type SupabaseAppRow = {
   audit_status: "Audited" | "Not Audited" | "Unknown";
   risk_level: "Low" | "Medium" | "High" | "Unknown";
   featured: boolean;
+  verified: boolean;
   status: "pending" | "approved" | "rejected";
   created_at: string;
 };
@@ -47,6 +48,7 @@ function mapRowToApp(row: SupabaseAppRow): AppItem {
     website: row.website_url,
     xUrl: row.x_url,
     featured: row.featured,
+    verified: row.verified ?? false,
     auditStatus: row.audit_status,
     riskLevel: row.risk_level,
     createdAt: new Date(row.created_at).getTime(),
