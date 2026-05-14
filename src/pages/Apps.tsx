@@ -30,6 +30,7 @@ type SupabaseAppRow = {
   audit_status: "Audited" | "Not Audited" | "Unknown";
   risk_level: "Low" | "Medium" | "High" | "Unknown";
   featured: boolean;
+  verified: boolean;
   status: "pending" | "approved" | "rejected";
   created_at: string;
 };
@@ -46,6 +47,7 @@ function mapRowToApp(row: SupabaseAppRow): AppItem {
     website: row.website_url,
     xUrl: row.x_url,
     featured: row.featured,
+    verified: row.verified ?? false,
     auditStatus: row.audit_status,
     riskLevel: row.risk_level,
     createdAt: new Date(row.created_at).getTime(),
@@ -55,6 +57,7 @@ function mapRowToApp(row: SupabaseAppRow): AppItem {
 export default function Apps() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [apps, setApps] = useState<AppItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -96,9 +99,11 @@ export default function Apps() {
         app.category.toLowerCase().includes(q) ||
         app.description.toLowerCase().includes(q);
 
-      return matchCategory && matchSearch;
+      const matchVerified = !verifiedOnly || app.verified === true;
+
+      return matchCategory && matchSearch && matchVerified;
     });
-  }, [search, category, apps]);
+  }, [search, category, verifiedOnly, apps]);
 
   return (
     <Layout>
@@ -141,6 +146,18 @@ export default function Apps() {
                 {c}
               </button>
             ))}
+
+            <button
+              type="button"
+              onClick={() => setVerifiedOnly((v) => !v)}
+              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                verifiedOnly
+                  ? "border border-blue-500/60 bg-blue-500/20 text-blue-300"
+                  : "border border-blue-500/20 bg-blue-500/5 text-blue-300/60 hover:border-blue-500/40 hover:text-blue-300"
+              }`}
+            >
+              ✓ Verified
+            </button>
           </div>
         </div>
 
