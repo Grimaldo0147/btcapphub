@@ -6,6 +6,7 @@ import SingleApp from "./pages/SingleApp";
 import Submit from "./pages/Submit";
 import Admin from "./pages/Admin";
 import Saved from "./pages/Saved";
+import RecentlyAdded from "./pages/RecentlyAdded";
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
           <Route path="/submit" element={<Submit />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/saved" element={<Saved />} />
+          <Route path="/recently-added" element={<RecentlyAdded />} />
         </Routes>
       </BrowserRouter>
     </WalletProvider>

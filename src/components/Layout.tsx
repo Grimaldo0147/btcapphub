@@ -1,10 +1,58 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useWallet } from "../context/WalletContext";
 
+function NavLink({
+  to,
+  children,
+  onClick,
+  mobile,
+}: {
+  to: string;
+  children: React.ReactNode;
+  onClick?: () => void;
+  mobile?: boolean;
+}) {
+  const { pathname } = useLocation();
+  const active = pathname === to;
+
+  if (mobile) {
+    return (
+      <Link
+        to={to}
+        onClick={onClick}
+        className={`rounded-xl px-4 py-3 transition ${
+          active
+            ? "bg-orange-500/10 text-orange-300"
+            : "text-white/75 hover:bg-white/5 hover:text-orange-300"
+        }`}
+      >
+        {children}
+      </Link>
+    );
+  }
+
+  return (
+    <Link
+      to={to}
+      onClick={onClick}
+      className={`rounded-full px-3 py-2 text-sm transition ${
+        active
+          ? "bg-white/5 text-orange-300"
+          : "text-white/75 hover:bg-white/5 hover:text-orange-300"
+      }`}
+    >
+      {children}
+    </Link>
+  );
+}
+
 export default function Layout({ children }: { children: React.ReactNode }) {
-  const { address, connected, connecting, connectWallet, disconnectWallet } = useWallet();
+  const { address, connected, connecting, connectWallet, disconnectWallet } =
+    useWallet();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  const close = () => setMenuOpen(false);
 
   return (
     <div className="min-h-screen bg-neutral-950 text-white">
@@ -26,30 +74,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </Link>
 
           {/* Desktop nav */}
-          <nav className="hidden items-center gap-1 text-sm sm:flex sm:gap-2">
-            <Link
-              to="/"
-              className="rounded-full px-3 py-2 text-white/75 transition hover:bg-white/5 hover:text-orange-300"
-            >
-              Home
-            </Link>
-            <Link
-              to="/apps"
-              className="rounded-full px-3 py-2 text-white/75 transition hover:bg-white/5 hover:text-orange-300"
-            >
-              Apps
-            </Link>
-            {connected && (
-              <Link
-                to="/saved"
-                className="rounded-full px-3 py-2 text-white/75 transition hover:bg-white/5 hover:text-orange-300"
-              >
-                Saved
-              </Link>
-            )}
+          <nav className="hidden items-center gap-1 text-sm sm:flex sm:gap-1">
+            <NavLink to="/">Home</NavLink>
+            <NavLink to="/apps">Apps</NavLink>
+            <NavLink to="/recently-added">New</NavLink>
+            {connected && <NavLink to="/saved">Saved</NavLink>}
             <Link
               to="/submit"
-              className="rounded-full border border-orange-500/20 bg-orange-500/10 px-4 py-2 text-orange-300 transition hover:bg-orange-500 hover:text-white"
+              className="ml-1 rounded-full border border-orange-500/20 bg-orange-500/10 px-4 py-2 text-sm text-orange-300 transition hover:bg-orange-500 hover:text-white"
             >
               Submit
             </Link>
@@ -58,7 +90,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <button
                 onClick={disconnectWallet}
                 title={address ?? ""}
-                className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/70 transition hover:border-red-500/30 hover:text-red-400"
+                className="ml-1 flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/70 transition hover:border-red-500/30 hover:text-red-400"
               >
                 <span className="h-2 w-2 rounded-full bg-green-400" />
                 {address!.slice(0, 6)}…{address!.slice(-4)}
@@ -67,7 +99,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <button
                 onClick={connectWallet}
                 disabled={connecting}
-                className="rounded-full border border-orange-500/30 bg-orange-500/10 px-4 py-2 text-sm font-semibold text-orange-300 transition hover:bg-orange-500 hover:text-white disabled:opacity-50"
+                className="ml-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-4 py-2 text-sm font-semibold text-orange-300 transition hover:bg-orange-500 hover:text-white disabled:opacity-50"
               >
                 {connecting ? "Connecting…" : "Connect Wallet"}
               </button>
@@ -104,37 +136,28 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* Mobile menu */}
+        {/* Mobile dropdown */}
         {menuOpen && (
           <div className="border-t border-white/10 bg-neutral-950 px-6 py-4 sm:hidden">
-            <div className="flex flex-col gap-2 text-sm">
-              <Link
-                to="/"
-                onClick={() => setMenuOpen(false)}
-                className="rounded-xl px-4 py-3 text-white/75 transition hover:bg-white/5 hover:text-orange-300"
-              >
+            <div className="flex flex-col gap-1 text-sm">
+              <NavLink to="/" onClick={close} mobile>
                 Home
-              </Link>
-              <Link
-                to="/apps"
-                onClick={() => setMenuOpen(false)}
-                className="rounded-xl px-4 py-3 text-white/75 transition hover:bg-white/5 hover:text-orange-300"
-              >
+              </NavLink>
+              <NavLink to="/apps" onClick={close} mobile>
                 Apps
-              </Link>
+              </NavLink>
+              <NavLink to="/recently-added" onClick={close} mobile>
+                🆕 Recently Added
+              </NavLink>
               {connected && (
-                <Link
-                  to="/saved"
-                  onClick={() => setMenuOpen(false)}
-                  className="rounded-xl px-4 py-3 text-white/75 transition hover:bg-white/5 hover:text-orange-300"
-                >
+                <NavLink to="/saved" onClick={close} mobile>
                   🔖 Saved Apps
-                </Link>
+                </NavLink>
               )}
               <Link
                 to="/submit"
-                onClick={() => setMenuOpen(false)}
-                className="rounded-xl border border-orange-500/20 bg-orange-500/10 px-4 py-3 text-center text-orange-300 transition hover:bg-orange-500 hover:text-white"
+                onClick={close}
+                className="mt-1 rounded-xl border border-orange-500/20 bg-orange-500/10 px-4 py-3 text-center text-orange-300 transition hover:bg-orange-500 hover:text-white"
               >
                 Submit App
               </Link>

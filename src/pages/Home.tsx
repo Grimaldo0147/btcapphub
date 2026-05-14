@@ -454,6 +454,29 @@ export default function Home() {
                 </div>
               </section>
             )}
+
+            {/* 🆕 Recently Added CTA */}
+            <section className="mt-16">
+              <Link
+                to="/recently-added"
+                className="group flex items-center justify-between rounded-3xl border border-white/10 bg-white/[0.04] p-6 transition hover:border-orange-400/25 hover:bg-white/[0.06]"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-2xl">
+                    🆕
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-white">Recently Added</h3>
+                    <p className="mt-0.5 text-sm text-white/50">
+                      See the newest apps added to the directory, sorted by date.
+                    </p>
+                  </div>
+                </div>
+                <span className="text-sm text-orange-400 transition group-hover:text-orange-300">
+                  View feed →
+                </span>
+              </Link>
+            </section>
           </>
         )}
       </div>
