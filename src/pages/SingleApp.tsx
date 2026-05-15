@@ -69,6 +69,72 @@ type AppStats = {
   favorites: number;
 };
 
+type HiroTx = {
+  tx_id: string;
+  tx_type: string;
+  tx_status: string;
+  burn_block_time_iso: string | null;
+};
+
+function shortenTxId(id: string): string {
+  if (id.length <= 20) return id;
+  const clean = id.startsWith("0x") ? id : `0x${id}`;
+  return `${clean.slice(0, 10)}…${clean.slice(-6)}`;
+}
+
+function formatTxType(type: string): string {
+  switch (type) {
+    case "contract_call":
+      return "Contract Call";
+    case "token_transfer":
+      return "Token Transfer";
+    case "smart_contract":
+      return "Contract Deploy";
+    case "coinbase":
+      return "Coinbase";
+    default:
+      return type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+}
+
+function getTxStatusStyle(status: string): { label: string; cls: string } {
+  switch (status) {
+    case "success":
+      return {
+        label: "Success",
+        cls: "border-green-500/25 bg-green-500/10 text-green-400",
+      };
+    case "abort_by_response":
+    case "abort_by_post_condition":
+      return {
+        label: "Aborted",
+        cls: "border-red-500/25 bg-red-500/10 text-red-400",
+      };
+    case "pending":
+      return {
+        label: "Pending",
+        cls: "border-yellow-500/25 bg-yellow-500/10 text-yellow-400",
+      };
+    default:
+      return {
+        label: status,
+        cls: "border-white/10 bg-white/5 text-white/50",
+      };
+  }
+}
+
+function formatTxTime(iso: string | null): string {
+  if (!iso) return "Unknown";
+  const d = new Date(iso);
+  const now = Date.now();
+  const diff = Math.floor((now - d.getTime()) / 1000);
+  if (diff < 60) return `${diff}s ago`;
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  if (diff < 604800) return `${Math.floor(diff / 86400)}d ago`;
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
 function BuilderAvatar({
   name,
   avatarUrl,
@@ -106,6 +172,9 @@ export default function SingleApp() {
   const [favLoading, setFavLoading] = useState(false);
   const [stats, setStats] = useState<AppStats | null>(null);
   const [builder, setBuilder] = useState<BuilderRow | null>(null);
+  const [onchainTxs, setOnchainTxs] = useState<HiroTx[]>([]);
+  const [txLoading, setTxLoading] = useState(false);
+  const [txError, setTxError] = useState(false);
 
   useEffect(() => {
     async function fetchApp() {
@@ -172,6 +241,34 @@ export default function SingleApp() {
     if (!address || !app) return;
     isFavorited(address, app.id).then(setFavorited);
   }, [address, app]);
+
+  useEffect(() => {
+    if (!app?.contract_address) {
+      setOnchainTxs([]);
+      return;
+    }
+    setTxLoading(true);
+    setTxError(false);
+    setOnchainTxs([]);
+
+    fetch(
+      `https://api.hiro.so/extended/v1/address/${encodeURIComponent(
+        app.contract_address
+      )}/transactions?limit=5`
+    )
+      .then((r) => {
+        if (!r.ok) throw new Error(`Hiro API ${r.status}`);
+        return r.json() as Promise<{ results: HiroTx[] }>;
+      })
+      .then((json) => {
+        setOnchainTxs(json.results ?? []);
+        setTxLoading(false);
+      })
+      .catch(() => {
+        setTxError(true);
+        setTxLoading(false);
+      });
+  }, [app?.contract_address]);
 
   const toggleFavorite = useCallback(async () => {
     if (!connected) {
@@ -358,6 +455,7 @@ export default function SingleApp() {
 
             {app.contract_address ? (
               <div className="mt-5 space-y-4">
+                {/* Contract identity tile */}
                 <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1 space-y-3">
@@ -379,14 +477,6 @@ export default function SingleApp() {
                           {app.contract_address}
                         </p>
                       </div>
-                      <div>
-                        <span className="text-xs uppercase tracking-wide text-white/35">
-                          Last Activity
-                        </span>
-                        <p className="mt-1 text-sm text-white/50 italic">
-                          On-chain data coming soon
-                        </p>
-                      </div>
                     </div>
 
                     {app.explorer_url && (
@@ -402,9 +492,81 @@ export default function SingleApp() {
                   </div>
                 </div>
 
+                {/* Live transactions */}
+                <div>
+                  <h3 className="mb-3 text-sm font-semibold text-white/70">
+                    Recent Transactions
+                  </h3>
+
+                  {txLoading ? (
+                    <div className="space-y-2">
+                      {[...Array(3)].map((_, i) => (
+                        <div
+                          key={i}
+                          className="h-14 animate-pulse rounded-2xl border border-white/10 bg-white/[0.03]"
+                        />
+                      ))}
+                    </div>
+                  ) : txError ? (
+                    <div className="flex items-center gap-3 rounded-2xl border border-red-500/15 bg-red-500/5 px-4 py-3">
+                      <span className="text-base">⚠️</span>
+                      <p className="text-sm text-red-400/80">
+                        Could not load on-chain activity. Hiro API may be
+                        unavailable.
+                      </p>
+                    </div>
+                  ) : onchainTxs.length === 0 ? (
+                    <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-6 py-6 text-center">
+                      <span className="text-xl opacity-40">📭</span>
+                      <p className="text-sm text-white/40">
+                        No recent activity found.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {onchainTxs.map((tx) => {
+                        const status = getTxStatusStyle(tx.tx_status);
+                        const explorerBase =
+                          "https://explorer.hiro.so/txid/";
+                        const txUrl = `${explorerBase}${tx.tx_id}?chain=mainnet`;
+                        return (
+                          <a
+                            key={tx.tx_id}
+                            href={txUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 transition hover:border-orange-400/25 hover:bg-white/[0.05]"
+                          >
+                            <div className="flex min-w-0 flex-col gap-1">
+                              <span className="font-mono text-xs text-orange-300/90">
+                                {shortenTxId(tx.tx_id)}
+                              </span>
+                              <span className="text-xs text-white/45">
+                                {formatTxType(tx.tx_type)}
+                              </span>
+                            </div>
+
+                            <div className="flex shrink-0 flex-col items-end gap-1">
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${status.cls}`}
+                              >
+                                {status.label}
+                              </span>
+                              <span className="text-[11px] text-white/35">
+                                {formatTxTime(tx.burn_block_time_iso)}
+                              </span>
+                            </div>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
                 <p className="text-xs leading-5 text-white/35">
-                  This contract address has been verified by the BTCAppHub team.
-                  Always confirm addresses independently before interacting.
+                  This contract address has been verified by the BTCAppHub
+                  team. Always confirm addresses independently before
+                  interacting.
                 </p>
               </div>
             ) : (
