@@ -49,6 +49,12 @@ function getAuditColor(auditStatus: string) {
   }
 }
 
+type AppStats = {
+  views: number;
+  clicks: number;
+  favorites: number;
+};
+
 export default function SingleApp() {
   const { slug } = useParams();
   const { address, connected, connectWallet } = useWallet();
@@ -57,6 +63,7 @@ export default function SingleApp() {
   const [imageFailed, setImageFailed] = useState(false);
   const [favorited, setFavorited] = useState(false);
   const [favLoading, setFavLoading] = useState(false);
+  const [stats, setStats] = useState<AppStats | null>(null);
 
   useEffect(() => {
     async function fetchApp() {
@@ -73,6 +80,24 @@ export default function SingleApp() {
         const row = data as AppRow;
         setApp(row);
         trackView(row.id);
+
+        const [statsRes, favsRes] = await Promise.all([
+          supabase
+            .from("app_stats")
+            .select("views, clicks")
+            .eq("app_id", row.id)
+            .maybeSingle(),
+          supabase
+            .from("favorites")
+            .select("id", { count: "exact", head: true })
+            .eq("app_id", row.id),
+        ]);
+
+        setStats({
+          views: statsRes.data?.views ?? 0,
+          clicks: statsRes.data?.clicks ?? 0,
+          favorites: favsRes.count ?? 0,
+        });
       } else {
         setApp(null);
       }
@@ -257,6 +282,45 @@ export default function SingleApp() {
               Always verify contracts and do your own research.
             </p>
           </div>
+
+          {stats !== null && (
+            <div className="mt-8 rounded-3xl border border-white/10 bg-black/20 p-6">
+              <h2 className="text-lg font-semibold">App Activity</h2>
+              <p className="mt-1 text-xs text-white/35">Live engagement stats</p>
+
+              <div className="mt-5 grid grid-cols-3 gap-3 sm:gap-4">
+                <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-4 text-center sm:px-4">
+                  <span className="text-xl sm:text-2xl">👁️</span>
+                  <span className="text-lg font-bold text-white sm:text-2xl">
+                    {stats.views.toLocaleString()}
+                  </span>
+                  <span className="text-[11px] uppercase tracking-wide text-white/40 sm:text-xs">
+                    Views
+                  </span>
+                </div>
+
+                <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-orange-500/15 bg-orange-500/[0.05] px-3 py-4 text-center sm:px-4">
+                  <span className="text-xl sm:text-2xl">🖱️</span>
+                  <span className="text-lg font-bold text-orange-300 sm:text-2xl">
+                    {stats.clicks.toLocaleString()}
+                  </span>
+                  <span className="text-[11px] uppercase tracking-wide text-white/40 sm:text-xs">
+                    Clicks
+                  </span>
+                </div>
+
+                <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-blue-500/15 bg-blue-500/[0.05] px-3 py-4 text-center sm:px-4">
+                  <span className="text-xl sm:text-2xl">🔖</span>
+                  <span className="text-lg font-bold text-blue-300 sm:text-2xl">
+                    {stats.favorites.toLocaleString()}
+                  </span>
+                  <span className="text-[11px] uppercase tracking-wide text-white/40 sm:text-xs">
+                    Saves
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="mt-8 rounded-3xl border border-white/10 bg-black/20 p-6">
             <h2 className="text-lg font-semibold">Official Links</h2>
