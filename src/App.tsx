@@ -8,6 +8,7 @@ import Admin from "./pages/Admin";
 import Saved from "./pages/Saved";
 import RecentlyAdded from "./pages/RecentlyAdded";
 import DiscoverDrafts from "./pages/DiscoverDrafts";
+import BuilderProfile from "./pages/BuilderProfile";
 
 export default function App() {
   return (
@@ -22,6 +23,7 @@ export default function App() {
           <Route path="/saved" element={<Saved />} />
           <Route path="/recently-added" element={<RecentlyAdded />} />
           <Route path="/discover-drafts" element={<DiscoverDrafts />} />
+          <Route path="/builders/:slug" element={<BuilderProfile />} />
         </Routes>
       </BrowserRouter>
     </WalletProvider>

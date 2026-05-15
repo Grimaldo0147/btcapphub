@@ -21,8 +21,19 @@ type AppRow = {
   risk_level: string;
   featured: boolean;
   verified: boolean;
+  builder_id: number | null;
   status: string;
   created_at: string;
+};
+
+type BuilderRow = {
+  id: number;
+  name: string;
+  slug: string;
+  bio: string | null;
+  x_url: string | null;
+  website_url: string | null;
+  avatar_url: string | null;
 };
 
 function getRiskColor(riskLevel: string) {
@@ -55,6 +66,33 @@ type AppStats = {
   favorites: number;
 };
 
+function BuilderAvatar({
+  name,
+  avatarUrl,
+}: {
+  name: string;
+  avatarUrl: string | null;
+}) {
+  const [failed, setFailed] = useState(false);
+  const show = !!avatarUrl && !failed;
+  return (
+    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-orange-500/20 bg-orange-500/10">
+      {show ? (
+        <img
+          src={avatarUrl!}
+          alt={`${name} avatar`}
+          className="h-full w-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <span className="text-sm font-bold text-orange-300">
+          {name.charAt(0).toUpperCase()}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export default function SingleApp() {
   const { slug } = useParams();
   const { address, connected, connectWallet } = useWallet();
@@ -64,10 +102,12 @@ export default function SingleApp() {
   const [favorited, setFavorited] = useState(false);
   const [favLoading, setFavLoading] = useState(false);
   const [stats, setStats] = useState<AppStats | null>(null);
+  const [builder, setBuilder] = useState<BuilderRow | null>(null);
 
   useEffect(() => {
     async function fetchApp() {
       setLoading(true);
+      setBuilder(null);
 
       const { data, error } = await supabase
         .from("apps")
@@ -81,7 +121,11 @@ export default function SingleApp() {
         setApp(row);
         trackView(row.id);
 
-        const [statsRes, favsRes] = await Promise.all([
+        const promises: [
+          ReturnType<typeof supabase.from>,
+          ReturnType<typeof supabase.from>,
+          Promise<{ data: BuilderRow | null } | null>,
+        ] = [
           supabase
             .from("app_stats")
             .select("views, clicks")
@@ -91,13 +135,26 @@ export default function SingleApp() {
             .from("favorites")
             .select("id", { count: "exact", head: true })
             .eq("app_id", row.id),
-        ]);
+          row.builder_id
+            ? supabase
+                .from("builders")
+                .select("id, name, slug, bio, x_url, website_url, avatar_url")
+                .eq("id", row.builder_id)
+                .maybeSingle()
+            : Promise.resolve(null),
+        ];
+
+        const [statsRes, favsRes, builderRes] = await Promise.all(promises);
 
         setStats({
-          views: statsRes.data?.views ?? 0,
-          clicks: statsRes.data?.clicks ?? 0,
-          favorites: favsRes.count ?? 0,
+          views: (statsRes as { data: { views: number; clicks: number } | null }).data?.views ?? 0,
+          clicks: (statsRes as { data: { views: number; clicks: number } | null }).data?.clicks ?? 0,
+          favorites: (favsRes as { count: number | null }).count ?? 0,
         });
+
+        if (builderRes && (builderRes as { data: BuilderRow | null }).data) {
+          setBuilder((builderRes as { data: BuilderRow | null }).data);
+        }
       } else {
         setApp(null);
       }
@@ -346,6 +403,56 @@ export default function SingleApp() {
               </a>
             </div>
           </div>
+
+          {builder && (
+            <div className="mt-8 rounded-3xl border border-white/10 bg-black/20 p-6">
+              <h2 className="mb-4 text-lg font-semibold">Built by</h2>
+              <div className="flex items-start gap-4">
+                <BuilderAvatar name={builder.name} avatarUrl={builder.avatar_url} />
+                <div className="min-w-0 flex-1">
+                  <Link
+                    to={`/builders/${builder.slug}`}
+                    className="text-base font-semibold text-white transition hover:text-orange-300"
+                  >
+                    {builder.name}
+                  </Link>
+                  {builder.bio && (
+                    <p className="mt-1 line-clamp-2 text-sm leading-6 text-white/55">
+                      {builder.bio}
+                    </p>
+                  )}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Link
+                      to={`/builders/${builder.slug}`}
+                      className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/60 transition hover:border-orange-400/30 hover:text-orange-300"
+                    >
+                      View profile →
+                    </Link>
+                    {builder.website_url && (
+                      <a
+                        href={builder.website_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/60 transition hover:border-orange-400/30 hover:text-orange-300"
+                      >
+                        🌐 Website
+                      </a>
+                    )}
+                    {builder.x_url && (
+                      <a
+                        href={builder.x_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/60 transition hover:border-orange-400/30 hover:text-orange-300"
+                      >
+                        𝕏 X / Twitter
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="mt-12">
             <h2 className="mb-4 text-xl font-semibold">
