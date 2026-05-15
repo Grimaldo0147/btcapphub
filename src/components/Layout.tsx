@@ -85,6 +85,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             >
               Submit
             </Link>
+            <NavLink to="/discover-drafts">🔭</NavLink>
 
             {connected ? (
               <button
