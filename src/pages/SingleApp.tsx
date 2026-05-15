@@ -22,6 +22,9 @@ type AppRow = {
   featured: boolean;
   verified: boolean;
   builder_id: number | null;
+  contract_address: string | null;
+  contract_name: string | null;
+  explorer_url: string | null;
   status: string;
   created_at: string;
 };
@@ -338,6 +341,80 @@ export default function SingleApp() {
               These signals help you quickly evaluate risk before interacting.
               Always verify contracts and do your own research.
             </p>
+          </div>
+
+          <div className="mt-8 rounded-3xl border border-white/10 bg-black/20 p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold">On-chain Activity</h2>
+                <p className="mt-1 text-xs text-white/35">
+                  Verified contract information
+                </p>
+              </div>
+              <span className="rounded-full border border-orange-500/20 bg-orange-500/10 px-3 py-1 text-xs font-medium text-orange-300">
+                ⛓ On-chain
+              </span>
+            </div>
+
+            {app.contract_address ? (
+              <div className="mt-5 space-y-4">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 flex-1 space-y-3">
+                      {app.contract_name && (
+                        <div>
+                          <span className="text-xs uppercase tracking-wide text-white/35">
+                            Contract Name
+                          </span>
+                          <p className="mt-1 font-medium text-white">
+                            {app.contract_name}
+                          </p>
+                        </div>
+                      )}
+                      <div>
+                        <span className="text-xs uppercase tracking-wide text-white/35">
+                          Contract Address
+                        </span>
+                        <p className="mt-1 break-all font-mono text-sm text-orange-300">
+                          {app.contract_address}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-xs uppercase tracking-wide text-white/35">
+                          Last Activity
+                        </span>
+                        <p className="mt-1 text-sm text-white/50 italic">
+                          On-chain data coming soon
+                        </p>
+                      </div>
+                    </div>
+
+                    {app.explorer_url && (
+                      <a
+                        href={app.explorer_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex shrink-0 items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-4 py-2 text-sm font-medium text-orange-300 transition hover:bg-orange-500/20 hover:text-orange-200"
+                      >
+                        View on Explorer ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <p className="text-xs leading-5 text-white/35">
+                  This contract address has been verified by the BTCAppHub team.
+                  Always confirm addresses independently before interacting.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-5 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-6 py-8 text-center">
+                <span className="text-2xl opacity-50">⛓</span>
+                <p className="text-sm text-white/40">
+                  No verified contract added yet.
+                </p>
+              </div>
+            )}
           </div>
 
           {stats !== null && (
