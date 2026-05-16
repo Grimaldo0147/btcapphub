@@ -42,6 +42,13 @@ export function registerAppOnChain(
   onFinish: (txId: string) => void,
   onCancel: () => void
 ): void {
+  console.log("[BTCAppHub] registerAppOnChain called", {
+    contractAddress: registryContractAddress,
+    contractName: registryContractName,
+    network: stacksNetwork,
+    params,
+  });
+
   const args: ClarityValue[] = [
     stringAsciiCV(params.slug.slice(0, 100)),
     stringAsciiCV(params.name.slice(0, 100)),
@@ -55,7 +62,13 @@ export function registerAppOnChain(
     functionName: "register-app",
     functionArgs: args,
     network: stacksNetwork,
-    onFinish: (data: { txId: string }) => onFinish(data.txId),
-    onCancel,
+    onFinish: (data: { txId: string }) => {
+      console.log("[BTCAppHub] register-app tx broadcast", { txId: data.txId });
+      onFinish(data.txId);
+    },
+    onCancel: () => {
+      console.log("[BTCAppHub] register-app tx cancelled by user");
+      onCancel();
+    },
   } as Parameters<typeof openContractCall>[0]);
 }
