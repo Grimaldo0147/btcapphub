@@ -135,6 +135,67 @@ function formatTxTime(iso: string | null): string {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
+type TrustSignal = { label: string; points: number; earned: boolean };
+
+function computeTrustScore(
+  app: {
+    verified: boolean;
+    audit_status: string;
+    risk_level: string;
+    contract_address: string | null;
+  },
+  hasOnchainActivity: boolean
+): { score: number; label: string; labelColor: string; scoreColor: string; signals: TrustSignal[] } {
+  const signals: TrustSignal[] = [
+    {
+      label: "Verified app",
+      points: 25,
+      earned: app.verified,
+    },
+    {
+      label: "Audited",
+      points: 25,
+      earned: app.audit_status === "Audited",
+    },
+    {
+      label: `Risk level: ${app.risk_level}`,
+      points: app.risk_level === "Low" ? 20 : app.risk_level === "Medium" ? 10 : 0,
+      earned: app.risk_level === "Low" || app.risk_level === "Medium",
+    },
+    {
+      label: "Verified contract address",
+      points: 15,
+      earned: !!app.contract_address,
+    },
+    {
+      label: "Recent on-chain activity",
+      points: 15,
+      earned: hasOnchainActivity,
+    },
+  ];
+
+  const score = signals.reduce((sum, s) => sum + (s.earned ? s.points : 0), 0);
+
+  let label: string;
+  let labelColor: string;
+  let scoreColor: string;
+  if (score >= 80) {
+    label = "Strong";
+    labelColor = "text-green-400";
+    scoreColor = "text-green-400";
+  } else if (score >= 50) {
+    label = "Moderate";
+    labelColor = "text-orange-300";
+    scoreColor = "text-orange-300";
+  } else {
+    label = "Needs Review";
+    labelColor = "text-red-400";
+    scoreColor = "text-red-400";
+  }
+
+  return { score, label, labelColor, scoreColor, signals };
+}
+
 function BuilderAvatar({
   name,
   avatarUrl,
@@ -412,6 +473,93 @@ export default function SingleApp() {
               </div>
             </div>
           </div>
+
+          {(() => {
+            const trust = computeTrustScore(app, onchainTxs.length > 0);
+            const pct = trust.score;
+            const trackColor =
+              trust.score >= 80
+                ? "#4ade80"
+                : trust.score >= 50
+                  ? "#fb923c"
+                  : "#f87171";
+            return (
+              <div className="mt-8 rounded-3xl border border-white/10 bg-black/20 p-6">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-lg font-semibold">Trust Score</h2>
+                    <p className="mt-1 text-xs text-white/35">
+                      Calculated from verified signals
+                    </p>
+                  </div>
+                  <div className="flex flex-col items-end">
+                    <span className={`text-4xl font-bold tabular-nums ${trust.scoreColor}`}>
+                      {trust.score}
+                    </span>
+                    <span className={`text-xs font-semibold ${trust.labelColor}`}>
+                      {trust.label}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Progress bar */}
+                <div className="mt-5 h-2 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                  <div
+                    className="h-full rounded-full transition-all duration-700"
+                    style={{
+                      width: `${pct}%`,
+                      backgroundColor: trackColor,
+                    }}
+                  />
+                </div>
+                <div className="mt-1 flex justify-between text-[10px] text-white/25">
+                  <span>0</span>
+                  <span>50</span>
+                  <span>100</span>
+                </div>
+
+                {/* Signal breakdown */}
+                <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {trust.signals.map((s) => (
+                    <div
+                      key={s.label}
+                      className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 ${
+                        s.earned
+                          ? "border-green-500/20 bg-green-500/[0.06]"
+                          : "border-white/8 bg-white/[0.02]"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-sm">
+                          {s.earned ? "✓" : "○"}
+                        </span>
+                        <span
+                          className={`truncate text-xs ${
+                            s.earned ? "text-white/80" : "text-white/35"
+                          }`}
+                        >
+                          {s.label}
+                        </span>
+                      </div>
+                      <span
+                        className={`shrink-0 text-xs font-semibold tabular-nums ${
+                          s.earned ? "text-green-400" : "text-white/20"
+                        }`}
+                      >
+                        +{s.points}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <p className="mt-4 text-[11px] leading-5 text-white/30">
+                  Trust Score is informational only and not financial advice.
+                  Always do your own research before interacting with any
+                  protocol.
+                </p>
+              </div>
+            );
+          })()}
 
           <div className="mt-8 rounded-3xl border border-white/10 bg-black/20 p-6">
             <h2 className="text-lg font-semibold">Trust Summary</h2>
