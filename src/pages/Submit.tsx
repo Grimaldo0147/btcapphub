@@ -97,7 +97,36 @@ export default function Submit() {
     setIsSubmitting(true);
     setMessage("");
 
-    const { data, error } = await supabase
+    // ── Diagnostic dump ────────────────────────────────────────────────────
+    // Visible in the browser DevTools console. Helps confirm the exact payload,
+    // Supabase project URL, anon key prefix, and active auth session so you can
+    // match them against the RLS policy in the Supabase dashboard.
+    const insertPayload = {
+      project_name: trimmedName,
+      category,
+      description: trimmedDescription,
+      website_url: trimmedWebsite,
+      x_url: trimmedXUrl,
+      contact_email: trimmedEmail,
+      logo_url: logoImage ? "(base64 image — truncated)" : null,
+      audit_status: auditStatus,
+      risk_level: riskLevel,
+      status: "pending",
+    };
+    const { data: sessionData } = await supabase.auth.getSession();
+    console.log("[BTCAppHub] About to insert submission", {
+      table: "public.submissions",
+      supabaseUrl: import.meta.env.VITE_SUPABASE_URL,
+      anonKeyPrefix: (import.meta.env.VITE_SUPABASE_ANON_KEY as string)?.slice(0, 20) + "…",
+      activeSession: sessionData?.session ? "authenticated" : "anon (no session)",
+      payload: insertPayload,
+    });
+
+    // ── Step 1: insert only (no .select) ──────────────────────────────────
+    // Separating insert from select avoids triggering a SELECT RLS check
+    // on top of the INSERT check — the most common cause of "violates RLS"
+    // when only an INSERT policy exists for the anon role.
+    const { error: insertError } = await supabase
       .from("submissions")
       .insert({
         project_name: trimmedName,
@@ -110,24 +139,48 @@ export default function Submit() {
         audit_status: auditStatus,
         risk_level: riskLevel,
         status: "pending",
-      })
-      .select("id")
-      .single();
-
-    setIsSubmitting(false);
-
-    if (error) {
-      console.error("[BTCAppHub] Submission failed", {
-        message: error.message,
-        code: error.code,
-        details: error.details,
       });
-      setMessage(`Submission failed: ${error.message}`);
+
+    if (insertError) {
+      setIsSubmitting(false);
+      console.error("[BTCAppHub] Submission insert failed", {
+        message: insertError.message,
+        code: insertError.code,
+        details: insertError.details,
+        hint: insertError.hint,
+        table: "public.submissions",
+        role: sessionData?.session ? "authenticated" : "anon",
+      });
+      setMessage(`Submission failed: ${insertError.message}`);
       return;
     }
 
+    // ── Step 2: fetch the new row id (needs SELECT policy) ────────────────
+    // This is a best-effort read. If it fails (e.g. no SELECT policy for
+    // anon), submission was still saved — we just won't be able to attach
+    // the registry txid to it in Supabase later.
+    let newId: number | null = null;
+    const { data: selectData, error: selectError } = await supabase
+      .from("submissions")
+      .select("id")
+      .eq("contact_email", trimmedEmail)
+      .eq("project_name", trimmedName)
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (selectError) {
+      console.warn("[BTCAppHub] Could not read back submission id (SELECT policy may be missing for anon)", {
+        message: selectError.message,
+      });
+    } else if (selectData?.id) {
+      newId = selectData.id as number;
+    }
+
+    setIsSubmitting(false);
+
     console.log("[BTCAppHub] Submission successful", {
-      id: data?.id,
+      id: newId,
       project_name: trimmedName,
       category,
       website_url: trimmedWebsite,
@@ -135,7 +188,7 @@ export default function Submit() {
     });
 
     // Store submission id and form data so the on-chain step can use them
-    if (data?.id) setSubmissionId(data.id as number);
+    if (newId) setSubmissionId(newId);
     setChainData({
       slug: nameToSlug(trimmedName),
       name: trimmedName,
