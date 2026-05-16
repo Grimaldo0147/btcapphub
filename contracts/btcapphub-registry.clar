@@ -1,12 +1,12 @@
 ;; btcapphub-registry.clar
-;; BTCAppHub On-chain App Registry — V1
+;; BTCAppHub On-chain App Registry - V1
 ;;
 ;; Functions:
-;;   register-app   — anyone can register a new app (caller becomes builder)
-;;   update-app     — builder-only: update name, category, website
-;;   get-app        — read-only: fetch app data by slug
-;;   verify-app     — owner-only: mark an app as verified
-;;   set-featured   — owner-only: set or unset featured status
+;;   register-app   - anyone can register a new app (caller becomes builder)
+;;   update-app     - builder-only: update name, category, website
+;;   get-app        - read-only: fetch app data by slug
+;;   verify-app     - owner-only: mark an app as verified
+;;   set-featured   - owner-only: set or unset featured status
 
 ;; ===========================
 ;; Contract owner (deployer)
