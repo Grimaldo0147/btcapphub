@@ -92,6 +92,9 @@ importers:
       '@stacks/connect':
         specifier: ^8.2.6
         version: 8.2.6(@types/react@18.3.28)(lit@3.3.0)(react@18.3.1)(typescript@5.9.3)(zod@4.4.2)
+      '@stacks/transactions':
+        specifier: ^7.4.0
+        version: 7.4.0
       '@supabase/supabase-js':
         specifier: ^2.43.4
         version: 2.105.1
@@ -5378,7 +5381,7 @@ snapshots:
 
   c32check@2.0.0:
     dependencies:
-      '@noble/hashes': 1.1.5
+      '@noble/hashes': 1.8.0
       base-x: 4.0.1
 
   call-bind-apply-helpers@1.0.2:

@@ -6,6 +6,7 @@ import { trackView } from "../lib/trackView";
 import { trackClick } from "../lib/trackClick";
 import { useWallet } from "../context/WalletContext";
 import { isFavorited, addFavorite, removeFavorite } from "../lib/favorites";
+import { getTxExplorerUrl } from "../lib/stacksContract";
 
 type AppRow = {
   id: number;
@@ -25,6 +26,8 @@ type AppRow = {
   contract_address: string | null;
   contract_name: string | null;
   explorer_url: string | null;
+  contract_registered: boolean | null;
+  registry_txid: string | null;
   status: string;
   created_at: string;
 };
@@ -715,6 +718,45 @@ export default function SingleApp() {
                 ⛓ On-chain
               </span>
             </div>
+
+            {/* Registry registration txid */}
+            {(app.contract_registered || app.registry_txid) && (
+              <div className="mt-4 rounded-2xl border border-green-500/20 bg-green-500/[0.05] p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-green-400">✓</span>
+                      <span className="text-sm font-semibold text-green-300">
+                        On-chain Registered
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-white/40">
+                      Anchored to Stacks via the BTCAppHub registry contract
+                    </p>
+                    {app.registry_txid && (
+                      <div className="mt-2">
+                        <span className="text-xs uppercase tracking-wide text-white/35">
+                          Transaction ID
+                        </span>
+                        <p className="mt-0.5 break-all font-mono text-xs text-white/60">
+                          {app.registry_txid}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  {app.registry_txid && (
+                    <a
+                      href={getTxExplorerUrl(app.registry_txid)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex shrink-0 items-center gap-2 rounded-full border border-green-500/30 bg-green-500/10 px-4 py-2 text-sm font-medium text-green-300 transition hover:bg-green-500/20"
+                    >
+                      View Tx ↗
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
 
             {app.contract_address ? (
               <div className="mt-5 space-y-4">

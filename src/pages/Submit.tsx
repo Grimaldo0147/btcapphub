@@ -2,8 +2,17 @@ import { useState } from "react";
 import Layout from "../components/Layout";
 import { AppItem } from "../types";
 import { supabase } from "../lib/supabase";
+import { useWallet } from "../context/WalletContext";
+import {
+  registerAppOnChain,
+  getTxExplorerUrl,
+  nameToSlug,
+} from "../lib/stacksContract";
+
+type TxState = "idle" | "pending" | "success" | "cancelled";
 
 export default function Submit() {
+  // ─── Form fields ──────────────────────────────────────────────────────────
   const [name, setName] = useState("");
   const [logo, setLogo] = useState("");
   const [logoImage, setLogoImage] = useState("");
@@ -18,6 +27,19 @@ export default function Submit() {
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // ─── On-chain registration state ─────────────────────────────────────────
+  const { connected, connecting, connectWallet } = useWallet();
+  const [submissionId, setSubmissionId] = useState<number | null>(null);
+  const [chainData, setChainData] = useState<{
+    slug: string;
+    name: string;
+    category: string;
+    website: string;
+  } | null>(null);
+  const [txState, setTxState] = useState<TxState>("idle");
+  const [txId, setTxId] = useState("");
+
+  // ─── Logo upload ──────────────────────────────────────────────────────────
   function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -57,6 +79,7 @@ export default function Submit() {
     reader.readAsDataURL(file);
   }
 
+  // ─── Form submit ──────────────────────────────────────────────────────────
   async function submit(e: React.FormEvent) {
     e.preventDefault();
 
@@ -74,18 +97,22 @@ export default function Submit() {
     setIsSubmitting(true);
     setMessage("");
 
-    const { error } = await supabase.from("submissions").insert({
-      project_name: trimmedName,
-      category,
-      description: trimmedDescription,
-      website_url: trimmedWebsite,
-      x_url: trimmedXUrl,
-      contact_email: trimmedEmail,
-      logo_url: logoImage || null,
-      audit_status: auditStatus,
-      risk_level: riskLevel,
-      status: "pending",
-    });
+    const { data, error } = await supabase
+      .from("submissions")
+      .insert({
+        project_name: trimmedName,
+        category,
+        description: trimmedDescription,
+        website_url: trimmedWebsite,
+        x_url: trimmedXUrl,
+        contact_email: trimmedEmail,
+        logo_url: logoImage || null,
+        audit_status: auditStatus,
+        risk_level: riskLevel,
+        status: "pending",
+      })
+      .select("id")
+      .single();
 
     setIsSubmitting(false);
 
@@ -94,7 +121,18 @@ export default function Submit() {
       return;
     }
 
+    // Store submission id and form data so the on-chain step can use them
+    if (data?.id) setSubmissionId(data.id as number);
+    setChainData({
+      slug: nameToSlug(trimmedName),
+      name: trimmedName,
+      category,
+      website: trimmedWebsite,
+    });
+
     setMessage("App submitted successfully. It is now pending review.");
+
+    // Reset form fields
     setName("");
     setLogo("");
     setLogoImage("");
@@ -105,8 +143,32 @@ export default function Submit() {
     setContactEmail("");
     setAuditStatus("Unknown");
     setRiskLevel("Unknown");
+    setTxState("idle");
   }
 
+  // ─── On-chain registration ────────────────────────────────────────────────
+  function handleRegisterOnChain() {
+    if (!chainData) return;
+    setTxState("pending");
+
+    registerAppOnChain(
+      chainData,
+      async (receivedTxId) => {
+        setTxId(receivedTxId);
+        setTxState("success");
+        // Persist txid back to the submission row
+        if (submissionId) {
+          await supabase
+            .from("submissions")
+            .update({ registry_txid: receivedTxId })
+            .eq("id", submissionId);
+        }
+      },
+      () => setTxState("cancelled")
+    );
+  }
+
+  // ─── Render ───────────────────────────────────────────────────────────────
   return (
     <Layout>
       <div className="mx-auto max-w-3xl px-6 py-16">
@@ -251,6 +313,137 @@ export default function Submit() {
             ) : null}
           </form>
         </div>
+
+        {/* ─── On-chain Registration ─────────────────────────────────────── */}
+        {chainData && (
+          <div className="mt-6 rounded-3xl border border-orange-500/20 bg-orange-500/[0.04] p-8">
+            <div className="flex items-start gap-4">
+              <span className="mt-0.5 text-2xl">⛓</span>
+              <div className="flex-1">
+                <h2 className="text-xl font-bold">Register On-chain</h2>
+                <p className="mt-1 text-sm text-white/55">
+                  Optionally anchor your app's identity to the Stacks
+                  blockchain via the BTCAppHub registry contract. This is
+                  separate from the review process.
+                </p>
+
+                <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm">
+                  <div className="grid grid-cols-2 gap-y-1 text-white/55">
+                    <span>Slug</span>
+                    <span className="font-mono text-white/80">{chainData.slug}</span>
+                    <span>Name</span>
+                    <span className="text-white/80">{chainData.name}</span>
+                    <span>Category</span>
+                    <span className="text-white/80">{chainData.category}</span>
+                    <span>Website</span>
+                    <span className="truncate text-white/80">{chainData.website}</span>
+                  </div>
+                </div>
+
+                <div className="mt-5">
+                  {/* Not connected */}
+                  {!connected && txState !== "success" && (
+                    <div className="space-y-3">
+                      <p className="text-sm text-white/55">
+                        Connect a Stacks wallet (Leather or Xverse) to register on-chain.
+                      </p>
+                      <button
+                        onClick={connectWallet}
+                        disabled={connecting}
+                        className="rounded-full border border-orange-500/40 bg-orange-500/10 px-5 py-2.5 text-sm font-medium text-orange-300 transition hover:bg-orange-500/20 disabled:opacity-60"
+                      >
+                        {connecting ? "Connecting…" : "Connect Wallet"}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Ready to register */}
+                  {connected && txState === "idle" && (
+                    <button
+                      onClick={handleRegisterOnChain}
+                      className="rounded-full bg-orange-500 px-6 py-3 font-medium text-white transition hover:bg-orange-400"
+                    >
+                      Register On-chain
+                    </button>
+                  )}
+
+                  {/* Pending — wallet popup is open */}
+                  {txState === "pending" && (
+                    <div className="flex items-center gap-3 rounded-2xl border border-orange-500/20 bg-orange-500/5 px-4 py-3">
+                      <svg
+                        className="h-4 w-4 animate-spin text-orange-400"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                      >
+                        <circle
+                          className="opacity-25"
+                          cx="12"
+                          cy="12"
+                          r="10"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                        />
+                        <path
+                          className="opacity-75"
+                          fill="currentColor"
+                          d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                        />
+                      </svg>
+                      <p className="text-sm text-orange-300">
+                        Waiting for wallet confirmation…
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Cancelled */}
+                  {txState === "cancelled" && (
+                    <div className="space-y-3">
+                      <p className="text-sm text-white/50">Transaction cancelled.</p>
+                      <button
+                        onClick={handleRegisterOnChain}
+                        className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white/70 transition hover:border-orange-500/40 hover:text-orange-300"
+                      >
+                        Try Again
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Success */}
+                  {txState === "success" && (
+                    <div className="space-y-3 rounded-2xl border border-green-500/20 bg-green-500/5 p-4">
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg text-green-400">✓</span>
+                        <span className="font-semibold text-green-300">
+                          Transaction broadcast successfully
+                        </span>
+                      </div>
+                      <div>
+                        <p className="text-xs uppercase tracking-wide text-white/35">
+                          Transaction ID
+                        </p>
+                        <p className="mt-1 break-all font-mono text-xs text-white/70">
+                          {txId}
+                        </p>
+                      </div>
+                      <a
+                        href={getTxExplorerUrl(txId)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-2 rounded-full border border-green-500/30 bg-green-500/10 px-4 py-2 text-sm font-medium text-green-300 transition hover:bg-green-500/20"
+                      >
+                        View on Explorer ↗
+                      </a>
+                      <p className="text-xs text-white/35">
+                        The transaction will confirm on Stacks within a few
+                        minutes. Your submission is saved regardless.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </Layout>
   );
