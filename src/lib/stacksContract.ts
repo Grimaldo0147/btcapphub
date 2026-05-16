@@ -1,13 +1,11 @@
 import { openContractCall } from "@stacks/connect";
 import { stringAsciiCV, ClarityValue } from "@stacks/transactions";
-
-// ─── Contract config ──────────────────────────────────────────────────────────
-// Deployed to Stacks testnet — tx confirmed via clarinet deployments apply --testnet
-export const REGISTRY_CONTRACT_ADDRESS =
-  "ST2Z06N05H0TXDFW9WMZTQBSVAW42YKFGVZWAK3NT";
-export const REGISTRY_CONTRACT_NAME = "btcapphub-registry";
-export const REGISTRY_NETWORK: "testnet" | "mainnet" = "testnet";
-export const STACKS_EXPLORER_BASE = "https://explorer.hiro.so";
+import {
+  registryContractAddress,
+  registryContractName,
+  stacksNetwork,
+  stacksExplorerBase,
+} from "./stacksConfig";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 export type RegisterAppParams = {
@@ -19,7 +17,7 @@ export type RegisterAppParams = {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 export function getTxExplorerUrl(txId: string): string {
-  return `${STACKS_EXPLORER_BASE}/txid/${txId}?chain=${REGISTRY_NETWORK}`;
+  return `${stacksExplorerBase}/txid/${txId}?chain=${stacksNetwork}`;
 }
 
 /** Sanitise a name into a URL-safe slug (mirrors the Admin.tsx logic). */
@@ -52,11 +50,11 @@ export function registerAppOnChain(
   ];
 
   openContractCall({
-    contractAddress: REGISTRY_CONTRACT_ADDRESS,
-    contractName: REGISTRY_CONTRACT_NAME,
+    contractAddress: registryContractAddress,
+    contractName: registryContractName,
     functionName: "register-app",
     functionArgs: args,
-    network: REGISTRY_NETWORK,
+    network: stacksNetwork,
     onFinish: (data: { txId: string }) => onFinish(data.txId),
     onCancel,
   } as Parameters<typeof openContractCall>[0]);
