@@ -11,7 +11,7 @@ plan:
         - contract-publish:
             contract-name: btcapphub-registry
             expected-sender: ST2Z06N05H0TXDFW9WMZTQBSVAW42YKFGVZWAK3NT
-            cost: 966544
+            cost: 57970
             path: contracts/btcapphub-registry.clar
             anchor-block-only: true
             clarity-version: 2

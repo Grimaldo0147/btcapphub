@@ -2,9 +2,9 @@ import { openContractCall } from "@stacks/connect";
 import { stringAsciiCV, ClarityValue } from "@stacks/transactions";
 
 // ─── Contract config ──────────────────────────────────────────────────────────
-// Update REGISTRY_CONTRACT_ADDRESS after deploying to testnet/mainnet.
+// Deployed to Stacks testnet — tx confirmed via clarinet deployments apply --testnet
 export const REGISTRY_CONTRACT_ADDRESS =
-  "ST1PQHQKV0RJXZFY1DGX8MNSNYVE3VGZJSRTPGZGM";
+  "ST2Z06N05H0TXDFW9WMZTQBSVAW42YKFGVZWAK3NT";
 export const REGISTRY_CONTRACT_NAME = "btcapphub-registry";
 export const REGISTRY_NETWORK: "testnet" | "mainnet" = "testnet";
 export const STACKS_EXPLORER_BASE = "https://explorer.hiro.so";
