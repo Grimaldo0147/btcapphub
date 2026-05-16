@@ -333,9 +333,38 @@ export default function Submit() {
   return (
     <Layout>
       <div className="mx-auto max-w-3xl px-6 py-16">
+        {/* ─── Recommended Flow ──────────────────────────────────────────── */}
+        <div className="mb-6 rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-white/40">
+            Recommended Flow
+          </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+            <div className="flex items-center gap-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-500 text-xs font-bold text-white">
+                1
+              </span>
+              <div>
+                <p className="text-sm font-medium text-white">Submit for Review</p>
+                <p className="text-xs text-white/40">Moderators approve your listing</p>
+              </div>
+            </div>
+            <span className="hidden text-white/20 sm:block">→</span>
+            <div className="flex items-center gap-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-orange-500/40 bg-orange-500/10 text-xs font-bold text-orange-400">
+                2
+              </span>
+              <div>
+                <p className="text-sm font-medium text-white/70">Register On-chain</p>
+                <p className="text-xs text-white/40">Anchor ownership on Stacks (optional)</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ─── Submit for Review form ─────────────────────────────────────── */}
         <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-8">
           <h1 className="text-3xl font-bold">Submit App</h1>
-          <p className="mt-2 text-white/68">
+          <p className="mt-2 text-white/55">
             Submit a new app for review on BTCAppHub.
           </p>
 
@@ -495,12 +524,17 @@ export default function Submit() {
               <option value="High">Risk Level: High</option>
             </select>
 
-            <button
-              disabled={isSubmitting}
-              className="rounded-full bg-orange-500 px-6 py-3 font-medium text-white transition hover:bg-orange-400 disabled:opacity-60"
-            >
-              {isSubmitting ? "Submitting..." : "Submit"}
-            </button>
+            <div className="space-y-2">
+              <button
+                disabled={isSubmitting}
+                className="rounded-full bg-orange-500 px-6 py-3 font-medium text-white transition hover:bg-orange-400 disabled:opacity-60"
+              >
+                {isSubmitting ? "Submitting…" : "Submit for Review"}
+              </button>
+              <p className="text-xs text-white/35">
+                Send your app to BTCAppHub moderators for approval.
+              </p>
+            </div>
 
             {message ? (
               <p className={`text-sm ${messageIsError ? "text-red-400" : "text-green-400"}`}>
@@ -513,14 +547,24 @@ export default function Submit() {
         {/* ─── On-chain Registration ─────────────────────────────────────── */}
         {chainData && (
           <div className="mt-6 rounded-3xl border border-orange-500/20 bg-orange-500/[0.04] p-8">
+            {/* Step indicator */}
+            <div className="mb-5 flex items-center gap-2">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-orange-500/40 bg-orange-500/10 text-xs font-bold text-orange-400">
+                2
+              </span>
+              <span className="text-xs font-semibold uppercase tracking-widest text-orange-400/70">
+                Optional next step
+              </span>
+            </div>
+
             <div className="flex items-start gap-4">
               <span className="mt-0.5 text-2xl">⛓</span>
               <div className="flex-1">
                 <h2 className="text-xl font-bold">Register On-chain</h2>
                 <p className="mt-1 text-sm text-white/55">
-                  Optionally anchor your app's identity to the Stacks
-                  blockchain via the BTCAppHub registry contract. This is
-                  separate from the review process.
+                  Create a public, permanent record of your app's ownership
+                  on the Stacks blockchain via the BTCAppHub registry contract.
+                  This is independent of the moderation process.
                 </p>
 
                 <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm">
@@ -555,12 +599,17 @@ export default function Submit() {
 
                   {/* Ready to register */}
                   {connected && txState === "idle" && (
-                    <button
-                      onClick={handleRegisterOnChain}
-                      className="rounded-full bg-orange-500 px-6 py-3 font-medium text-white transition hover:bg-orange-400"
-                    >
-                      Register On-chain
-                    </button>
+                    <div className="space-y-2">
+                      <button
+                        onClick={handleRegisterOnChain}
+                        className="rounded-full bg-orange-500 px-6 py-3 font-medium text-white transition hover:bg-orange-400"
+                      >
+                        Register On-chain
+                      </button>
+                      <p className="text-xs text-white/35">
+                        Create public on-chain proof of app ownership on Stacks.
+                      </p>
+                    </div>
                   )}
 
                   {/* Pending — wallet popup is open */}
