@@ -2,11 +2,11 @@
 ;; BTCAppHub On-chain App Registry - V1
 ;;
 ;; Functions:
-;;   register-app   - anyone can register a new app (caller becomes builder)
-;;   update-app     - builder-only: update name, category, website
-;;   get-app        - read-only: fetch app data by slug
-;;   verify-app     - owner-only: mark an app as verified
-;;   set-featured   - owner-only: set or unset featured status
+;;   register-app  - anyone can register a new app (caller becomes builder)
+;;   update-app    - builder-only: update name, category, website
+;;   get-app       - read-only: fetch app data by slug
+;;   verify-app    - owner-only: mark an app as verified
+;;   set-featured  - owner-only: set or unset featured status
 
 ;; ===========================
 ;; Contract owner (deployer)
@@ -18,11 +18,11 @@
 ;; Error codes
 ;; ===========================
 
-(define-constant ERR-NOT-OWNER        (err u100))
-(define-constant ERR-NOT-BUILDER      (err u101))
-(define-constant ERR-APP-EXISTS       (err u102))
-(define-constant ERR-APP-NOT-FOUND    (err u103))
-(define-constant ERR-INVALID-INPUT    (err u104))
+(define-constant ERR-NOT-OWNER      (err u100))
+(define-constant ERR-NOT-BUILDER    (err u101))
+(define-constant ERR-APP-EXISTS     (err u102))
+(define-constant ERR-APP-NOT-FOUND  (err u103))
+(define-constant ERR-INVALID-INPUT  (err u104))
 
 ;; ===========================
 ;; Data storage
@@ -53,44 +53,43 @@
   (is-eq tx-sender CONTRACT-OWNER)
 )
 
-(define-private (get-builder (slug (string-ascii 100)))
-  (match (map-get? apps { slug: slug })
-    app (some (get builder app))
-    none
-  )
-)
-
 ;; ===========================
 ;; Public functions
 ;; ===========================
 
 ;; Register a new app.
 ;; The caller automatically becomes the builder/owner of this entry.
+;; #[allow(unchecked_data)]
 (define-public (register-app
     (slug     (string-ascii 100))
     (name     (string-ascii 100))
     (category (string-ascii 50))
     (website  (string-ascii 200))
   )
-  (begin
-    (asserts! (> (len slug)    u0) ERR-INVALID-INPUT)
-    (asserts! (> (len name)    u0) ERR-INVALID-INPUT)
-    (asserts! (> (len website) u0) ERR-INVALID-INPUT)
-    (asserts! (is-none (map-get? apps { slug: slug })) ERR-APP-EXISTS)
+  (let
+    (
+      (safe-slug     (unwrap! (as-max-len? slug     u100) ERR-INVALID-INPUT))
+      (safe-name     (unwrap! (as-max-len? name     u100) ERR-INVALID-INPUT))
+      (safe-category (unwrap! (as-max-len? category u50)  ERR-INVALID-INPUT))
+      (safe-website  (unwrap! (as-max-len? website  u200) ERR-INVALID-INPUT))
+    )
+    (asserts! (> (len safe-slug)    u0) ERR-INVALID-INPUT)
+    (asserts! (> (len safe-name)    u0) ERR-INVALID-INPUT)
+    (asserts! (> (len safe-website) u0) ERR-INVALID-INPUT)
+    (asserts! (is-none (map-get? apps { slug: safe-slug })) ERR-APP-EXISTS)
 
     (map-set apps
-      { slug: slug }
+      { slug: safe-slug }
       {
-        name:       name,
-        category:   category,
-        website:    website,
+        name:       safe-name,
+        category:   safe-category,
+        website:    safe-website,
         builder:    tx-sender,
         verified:   false,
         featured:   false,
         created-at: block-height
       }
     )
-
     (var-set app-count (+ (var-get app-count) u1))
     (ok true)
   )
@@ -98,6 +97,7 @@
 
 ;; Update an existing app's metadata.
 ;; Only the original builder (the principal who registered it) may call this.
+;; #[allow(unchecked_data)]
 (define-public (update-app
     (slug     (string-ascii 100))
     (name     (string-ascii 100))
@@ -106,18 +106,22 @@
   )
   (let
     (
-      (app (unwrap! (map-get? apps { slug: slug }) ERR-APP-NOT-FOUND))
+      (safe-slug     (unwrap! (as-max-len? slug     u100) ERR-INVALID-INPUT))
+      (safe-name     (unwrap! (as-max-len? name     u100) ERR-INVALID-INPUT))
+      (safe-category (unwrap! (as-max-len? category u50)  ERR-INVALID-INPUT))
+      (safe-website  (unwrap! (as-max-len? website  u200) ERR-INVALID-INPUT))
+      (app           (unwrap! (map-get? apps { slug: safe-slug }) ERR-APP-NOT-FOUND))
     )
     (asserts! (is-eq tx-sender (get builder app)) ERR-NOT-BUILDER)
-    (asserts! (> (len name)    u0) ERR-INVALID-INPUT)
-    (asserts! (> (len website) u0) ERR-INVALID-INPUT)
+    (asserts! (> (len safe-name)    u0) ERR-INVALID-INPUT)
+    (asserts! (> (len safe-website) u0) ERR-INVALID-INPUT)
 
     (map-set apps
-      { slug: slug }
+      { slug: safe-slug }
       (merge app {
-        name:     name,
-        category: category,
-        website:  website
+        name:     safe-name,
+        category: safe-category,
+        website:  safe-website
       })
     )
     (ok true)
@@ -126,15 +130,17 @@
 
 ;; Mark an app as verified.
 ;; Owner only.
+;; #[allow(unchecked_data)]
 (define-public (verify-app (slug (string-ascii 100)))
   (let
     (
-      (app (unwrap! (map-get? apps { slug: slug }) ERR-APP-NOT-FOUND))
+      (safe-slug (unwrap! (as-max-len? slug u100) ERR-INVALID-INPUT))
+      (app       (unwrap! (map-get? apps { slug: safe-slug }) ERR-APP-NOT-FOUND))
     )
     (asserts! (is-owner) ERR-NOT-OWNER)
 
     (map-set apps
-      { slug: slug }
+      { slug: safe-slug }
       (merge app { verified: true })
     )
     (ok true)
@@ -143,15 +149,17 @@
 
 ;; Set or unset featured status for an app.
 ;; Owner only.
+;; #[allow(unchecked_data)]
 (define-public (set-featured (slug (string-ascii 100)) (featured bool))
   (let
     (
-      (app (unwrap! (map-get? apps { slug: slug }) ERR-APP-NOT-FOUND))
+      (safe-slug (unwrap! (as-max-len? slug u100) ERR-INVALID-INPUT))
+      (app       (unwrap! (map-get? apps { slug: safe-slug }) ERR-APP-NOT-FOUND))
     )
     (asserts! (is-owner) ERR-NOT-OWNER)
 
     (map-set apps
-      { slug: slug }
+      { slug: safe-slug }
       (merge app { featured: featured })
     )
     (ok true)
