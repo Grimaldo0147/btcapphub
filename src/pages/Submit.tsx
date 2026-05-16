@@ -9,6 +9,87 @@ import {
   nameToSlug,
 } from "../lib/stacksContract";
 
+// ─── Validation constants & helpers ──────────────────────────────────────────
+const NAME_MAX = 80;
+const DESC_MAX = 300;
+
+function isValidUrl(value: string): boolean {
+  try {
+    const u = new URL(value);
+    return u.protocol === "https:" || u.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function isValidEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function isValidXUrl(value: string): boolean {
+  return isValidUrl(value) && (value.includes("x.com/") || value.includes("twitter.com/"));
+}
+
+/** Returns true if any single character appears 5+ times in a row. */
+function hasRepeatedChars(value: string): boolean {
+  return /(.)\1{4,}/.test(value);
+}
+
+/** Count distinct HTTP/HTTPS links in a block of text. */
+function countLinks(value: string): number {
+  return (value.match(/https?:\/\//gi) ?? []).length;
+}
+
+type FieldErrors = Partial<
+  Record<"name" | "description" | "website" | "xUrl" | "contactEmail", string>
+>;
+
+function validateFields(fields: {
+  name: string;
+  description: string;
+  website: string;
+  xUrl: string;
+  contactEmail: string;
+}): FieldErrors {
+  const errors: FieldErrors = {};
+  const { name, description, website, xUrl, contactEmail } = fields;
+
+  if (!name)
+    errors.name = "App name is required.";
+  else if (name.length > NAME_MAX)
+    errors.name = `App name must be ${NAME_MAX} characters or fewer.`;
+  else if (hasRepeatedChars(name))
+    errors.name = "App name contains suspicious repeated characters.";
+
+  if (!description)
+    errors.description = "Description is required.";
+  else if (description.length > DESC_MAX)
+    errors.description = `Description must be ${DESC_MAX} characters or fewer.`;
+  else if (hasRepeatedChars(description))
+    errors.description = "Description contains suspicious repeated characters.";
+  else if (countLinks(description) > 2)
+    errors.description = "Description contains too many links. Keep it to 2 or fewer.";
+
+  if (!website)
+    errors.website = "Website URL is required.";
+  else if (!isValidUrl(website))
+    errors.website = "Please enter a valid URL starting with https:// or http://.";
+
+  if (!xUrl)
+    errors.xUrl = "X profile URL is required.";
+  else if (!isValidXUrl(xUrl))
+    errors.xUrl = "Please enter a valid X or Twitter URL (e.g. https://x.com/yourapp).";
+
+  if (!contactEmail)
+    errors.contactEmail = "Contact email is required.";
+  else if (!isValidEmail(contactEmail))
+    errors.contactEmail = "Please enter a valid email address.";
+
+  return errors;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 type TxState = "idle" | "pending" | "success" | "cancelled";
 
 export default function Submit() {
@@ -24,6 +105,8 @@ export default function Submit() {
   const [auditStatus, setAuditStatus] = useState<AppItem["auditStatus"]>("Unknown");
   const [riskLevel, setRiskLevel] = useState<AppItem["riskLevel"]>("Unknown");
   const [message, setMessage] = useState("");
+  const [messageIsError, setMessageIsError] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -89,11 +172,22 @@ export default function Submit() {
     const trimmedXUrl = xUrl.trim();
     const trimmedEmail = contactEmail.trim();
 
-    if (!trimmedName || !trimmedDescription || !trimmedWebsite || !trimmedXUrl || !trimmedEmail) {
-      setMessage("Please fill in all required fields.");
+    const validationErrors = validateFields({
+      name: trimmedName,
+      description: trimmedDescription,
+      website: trimmedWebsite,
+      xUrl: trimmedXUrl,
+      contactEmail: trimmedEmail,
+    });
+
+    if (Object.keys(validationErrors).length > 0) {
+      setFieldErrors(validationErrors);
+      setMessage("Please fix the errors above before submitting.");
+      setMessageIsError(true);
       return;
     }
 
+    setFieldErrors({});
     setIsSubmitting(true);
     setMessage("");
 
@@ -196,6 +290,7 @@ export default function Submit() {
       website: trimmedWebsite,
     });
 
+    setMessageIsError(false);
     setMessage("App submitted successfully. It is now pending review.");
 
     // Reset form fields
@@ -245,13 +340,23 @@ export default function Submit() {
           </p>
 
           <form onSubmit={submit} className="mt-8 space-y-4">
-            <input
-              placeholder="App name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-neutral-900 px-4 py-3 text-white outline-none placeholder:text-white/35"
-              required
-            />
+            <div>
+              <input
+                placeholder="App name"
+                value={name}
+                onChange={(e) => setName(e.target.value.slice(0, NAME_MAX))}
+                maxLength={NAME_MAX}
+                className={`w-full rounded-2xl border bg-neutral-900 px-4 py-3 text-white outline-none placeholder:text-white/35 ${fieldErrors.name ? "border-red-500/60" : "border-white/10"}`}
+              />
+              <div className="mt-1 flex items-center justify-between px-1">
+                {fieldErrors.name
+                  ? <p className="text-xs text-red-400">{fieldErrors.name}</p>
+                  : <span />}
+                <p className={`ml-auto text-xs ${name.length >= NAME_MAX ? "text-red-400" : "text-white/30"}`}>
+                  {name.length}/{NAME_MAX}
+                </p>
+              </div>
+            </div>
 
             <input
               placeholder="Fallback logo letter or short text"
@@ -309,38 +414,61 @@ export default function Submit() {
               <option>Developer Tools</option>
             </select>
 
-            <textarea
-              placeholder="Short description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-neutral-900 px-4 py-3 text-white outline-none placeholder:text-white/35"
-              required
-            />
+            <div>
+              <textarea
+                placeholder="Short description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value.slice(0, DESC_MAX))}
+                maxLength={DESC_MAX}
+                rows={3}
+                className={`w-full rounded-2xl border bg-neutral-900 px-4 py-3 text-white outline-none placeholder:text-white/35 ${fieldErrors.description ? "border-red-500/60" : "border-white/10"}`}
+              />
+              <div className="mt-1 flex items-center justify-between px-1">
+                {fieldErrors.description
+                  ? <p className="text-xs text-red-400">{fieldErrors.description}</p>
+                  : <span />}
+                <p className={`ml-auto text-xs ${description.length >= DESC_MAX ? "text-red-400" : "text-white/30"}`}>
+                  {description.length}/{DESC_MAX}
+                </p>
+              </div>
+            </div>
 
-            <input
-              placeholder="Website URL"
-              value={website}
-              onChange={(e) => setWebsite(e.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-neutral-900 px-4 py-3 text-white outline-none placeholder:text-white/35"
-              required
-            />
+            <div>
+              <input
+                placeholder="Website URL (https://yourapp.com)"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                className={`w-full rounded-2xl border bg-neutral-900 px-4 py-3 text-white outline-none placeholder:text-white/35 ${fieldErrors.website ? "border-red-500/60" : "border-white/10"}`}
+              />
+              {fieldErrors.website && (
+                <p className="mt-1 px-1 text-xs text-red-400">{fieldErrors.website}</p>
+              )}
+            </div>
 
-            <input
-              placeholder="X profile URL"
-              value={xUrl}
-              onChange={(e) => setXUrl(e.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-neutral-900 px-4 py-3 text-white outline-none placeholder:text-white/35"
-              required
-            />
+            <div>
+              <input
+                placeholder="X profile URL (https://x.com/yourapp)"
+                value={xUrl}
+                onChange={(e) => setXUrl(e.target.value)}
+                className={`w-full rounded-2xl border bg-neutral-900 px-4 py-3 text-white outline-none placeholder:text-white/35 ${fieldErrors.xUrl ? "border-red-500/60" : "border-white/10"}`}
+              />
+              {fieldErrors.xUrl && (
+                <p className="mt-1 px-1 text-xs text-red-400">{fieldErrors.xUrl}</p>
+              )}
+            </div>
 
-            <input
-              type="email"
-              placeholder="Contact email"
-              value={contactEmail}
-              onChange={(e) => setContactEmail(e.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-neutral-900 px-4 py-3 text-white outline-none placeholder:text-white/35"
-              required
-            />
+            <div>
+              <input
+                type="email"
+                placeholder="Contact email"
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+                className={`w-full rounded-2xl border bg-neutral-900 px-4 py-3 text-white outline-none placeholder:text-white/35 ${fieldErrors.contactEmail ? "border-red-500/60" : "border-white/10"}`}
+              />
+              {fieldErrors.contactEmail && (
+                <p className="mt-1 px-1 text-xs text-red-400">{fieldErrors.contactEmail}</p>
+              )}
+            </div>
 
             <select
               value={auditStatus}
@@ -375,7 +503,9 @@ export default function Submit() {
             </button>
 
             {message ? (
-              <p className="text-sm text-orange-300">{message}</p>
+              <p className={`text-sm ${messageIsError ? "text-red-400" : "text-green-400"}`}>
+                {message}
+              </p>
             ) : null}
           </form>
         </div>
