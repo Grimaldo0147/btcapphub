@@ -76,6 +76,64 @@ type HiroTx = {
   burn_block_time_iso: string | null;
 };
 
+type AppReview = {
+  id: number;
+  app_id: number;
+  reviewer_name: string;
+  rating: number;
+  comment: string;
+  status: string;
+  created_at: string;
+};
+
+function StarRow({
+  rating,
+  size = "sm",
+}: {
+  rating: number;
+  size?: "sm" | "lg";
+}) {
+  const px = size === "lg" ? "text-lg" : "text-sm";
+  return (
+    <span className={`inline-flex gap-0.5 ${px}`} aria-label={`${rating} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span key={n} className={n <= rating ? "text-orange-400" : "text-white/15"}>
+          ★
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function StarPicker({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  const [hovered, setHovered] = useState(0);
+  return (
+    <span className="inline-flex gap-1">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          onMouseEnter={() => setHovered(n)}
+          onMouseLeave={() => setHovered(0)}
+          onClick={() => onChange(n)}
+          className={`text-2xl leading-none transition-colors ${
+            n <= (hovered || value) ? "text-orange-400" : "text-white/20"
+          }`}
+          aria-label={`Rate ${n} star${n !== 1 ? "s" : ""}`}
+        >
+          ★
+        </button>
+      ))}
+    </span>
+  );
+}
+
 function shortenTxId(id: string): string {
   if (id.length <= 20) return id;
   const clean = id.startsWith("0x") ? id : `0x${id}`;
@@ -236,6 +294,14 @@ export default function SingleApp() {
   const [onchainTxs, setOnchainTxs] = useState<HiroTx[]>([]);
   const [txLoading, setTxLoading] = useState(false);
   const [txError, setTxError] = useState(false);
+  const [reviews, setReviews] = useState<AppReview[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [formName, setFormName] = useState("");
+  const [formRating, setFormRating] = useState(0);
+  const [formComment, setFormComment] = useState("");
+  const [formSubmitting, setFormSubmitting] = useState(false);
+  const [formSuccess, setFormSuccess] = useState(false);
+  const [formError, setFormError] = useState("");
 
   useEffect(() => {
     async function fetchApp() {
@@ -330,6 +396,55 @@ export default function SingleApp() {
         setTxLoading(false);
       });
   }, [app?.contract_address]);
+
+  useEffect(() => {
+    if (!app?.id) return;
+    setReviewsLoading(true);
+    supabase
+      .from("app_reviews")
+      .select("*")
+      .eq("app_id", app.id)
+      .eq("status", "approved")
+      .order("created_at", { ascending: false })
+      .then(({ data }) => {
+        setReviews((data as AppReview[]) ?? []);
+        setReviewsLoading(false);
+      });
+  }, [app?.id]);
+
+  async function submitReview(e: React.FormEvent) {
+    e.preventDefault();
+    if (!formRating) {
+      setFormError("Please select a rating.");
+      return;
+    }
+    if (!formName.trim()) {
+      setFormError("Please enter your name.");
+      return;
+    }
+    if (!formComment.trim()) {
+      setFormError("Please write a comment.");
+      return;
+    }
+    setFormSubmitting(true);
+    setFormError("");
+    const { error } = await supabase.from("app_reviews").insert({
+      app_id: app!.id,
+      reviewer_name: formName.trim(),
+      rating: formRating,
+      comment: formComment.trim(),
+      status: "pending",
+    });
+    setFormSubmitting(false);
+    if (error) {
+      setFormError("Could not submit your review. Please try again.");
+    } else {
+      setFormSuccess(true);
+      setFormName("");
+      setFormRating(0);
+      setFormComment("");
+    }
+  }
 
   const toggleFavorite = useCallback(async () => {
     if (!connected) {
@@ -840,6 +955,181 @@ export default function SingleApp() {
               </div>
             </div>
           )}
+
+          {/* Community Reviews */}
+          <div className="mt-8 rounded-3xl border border-white/10 bg-black/20 p-6">
+            {/* Header */}
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold">Community Reviews</h2>
+                <p className="mt-1 text-xs text-white/35">
+                  Based on approved community submissions
+                </p>
+              </div>
+
+              {reviews.length > 0 && (() => {
+                const avg =
+                  reviews.reduce((s, r) => s + r.rating, 0) / reviews.length;
+                return (
+                  <div className="flex flex-col items-end gap-1">
+                    <span className="text-3xl font-bold text-orange-300">
+                      {avg.toFixed(1)}
+                    </span>
+                    <StarRow rating={Math.round(avg)} size="lg" />
+                    <span className="text-xs text-white/35">
+                      {reviews.length} review{reviews.length !== 1 ? "s" : ""}
+                    </span>
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Review list */}
+            <div className="mt-6">
+              {reviewsLoading ? (
+                <div className="space-y-3">
+                  {[...Array(2)].map((_, i) => (
+                    <div
+                      key={i}
+                      className="h-20 animate-pulse rounded-2xl border border-white/10 bg-white/[0.03]"
+                    />
+                  ))}
+                </div>
+              ) : reviews.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-6 py-8 text-center">
+                  <span className="text-2xl opacity-40">💬</span>
+                  <p className="text-sm text-white/40">
+                    No approved reviews yet. Be the first!
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {reviews.map((r) => (
+                    <div
+                      key={r.id}
+                      className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-500/15 text-sm font-bold text-orange-300">
+                            {r.reviewer_name.charAt(0).toUpperCase()}
+                          </div>
+                          <span className="text-sm font-semibold text-white">
+                            {r.reviewer_name}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <StarRow rating={r.rating} />
+                          <span className="text-xs text-white/30">
+                            {new Date(r.created_at).toLocaleDateString(
+                              undefined,
+                              { month: "short", day: "numeric", year: "numeric" }
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                      {r.comment && (
+                        <p className="mt-3 text-sm leading-6 text-white/65">
+                          {r.comment}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Submit form */}
+            <div className="mt-8 border-t border-white/8 pt-6">
+              <h3 className="mb-4 text-sm font-semibold text-white/70">
+                Leave a Review
+              </h3>
+
+              {formSuccess ? (
+                <div className="flex items-center gap-3 rounded-2xl border border-green-500/20 bg-green-500/[0.07] px-5 py-4">
+                  <span className="text-lg">✓</span>
+                  <div>
+                    <p className="text-sm font-medium text-green-400">
+                      Review submitted!
+                    </p>
+                    <p className="text-xs text-white/40">
+                      It will appear here once approved by our team.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={submitReview} className="space-y-4">
+                  {/* Name */}
+                  <div>
+                    <label className="mb-1.5 block text-xs text-white/45">
+                      Your name
+                    </label>
+                    <input
+                      type="text"
+                      value={formName}
+                      onChange={(e) => setFormName(e.target.value)}
+                      maxLength={60}
+                      placeholder="Satoshi"
+                      className="w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white placeholder-white/20 outline-none transition focus:border-orange-500/50 focus:bg-white/[0.07]"
+                    />
+                  </div>
+
+                  {/* Rating */}
+                  <div>
+                    <label className="mb-1.5 block text-xs text-white/45">
+                      Rating
+                    </label>
+                    <StarPicker
+                      value={formRating}
+                      onChange={setFormRating}
+                    />
+                  </div>
+
+                  {/* Comment */}
+                  <div>
+                    <label className="mb-1.5 block text-xs text-white/45">
+                      Comment
+                    </label>
+                    <textarea
+                      value={formComment}
+                      onChange={(e) => setFormComment(e.target.value)}
+                      rows={3}
+                      maxLength={500}
+                      placeholder="Share your experience with this app..."
+                      className="w-full resize-none rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white placeholder-white/20 outline-none transition focus:border-orange-500/50 focus:bg-white/[0.07]"
+                    />
+                    <p className="mt-1 text-right text-xs text-white/25">
+                      {formComment.length}/500
+                    </p>
+                  </div>
+
+                  {formError && (
+                    <p className="rounded-xl border border-red-500/20 bg-red-500/[0.07] px-4 py-2.5 text-xs text-red-400">
+                      {formError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={formSubmitting}
+                    className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-orange-400 disabled:opacity-50"
+                  >
+                    {formSubmitting ? (
+                      <>
+                        <span className="animate-spin">⟳</span> Submitting…
+                      </>
+                    ) : (
+                      "Submit Review"
+                    )}
+                  </button>
+
+                  <p className="text-xs text-white/25">
+                    Reviews are moderated and will appear once approved.
+                  </p>
+                </form>
+              )}
+            </div>
+          </div>
 
           <div className="mt-12">
             <h2 className="mb-4 text-xl font-semibold">
