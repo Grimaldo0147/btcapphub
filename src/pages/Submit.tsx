@@ -117,9 +117,22 @@ export default function Submit() {
     setIsSubmitting(false);
 
     if (error) {
+      console.error("[BTCAppHub] Submission failed", {
+        message: error.message,
+        code: error.code,
+        details: error.details,
+      });
       setMessage(`Submission failed: ${error.message}`);
       return;
     }
+
+    console.log("[BTCAppHub] Submission successful", {
+      id: data?.id,
+      project_name: trimmedName,
+      category,
+      website_url: trimmedWebsite,
+      status: "pending",
+    });
 
     // Store submission id and form data so the on-chain step can use them
     if (data?.id) setSubmissionId(data.id as number);
