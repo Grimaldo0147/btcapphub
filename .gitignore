@@ -47,3 +47,31 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Vite
+dist/
+dist-ssr/
+*.local
+
+# Environment variables — never commit real secrets
+.env
+.env.local
+.env.*.local
+
+# pnpm
+.pnpm-store/
+.pnpm-debug.log
+
+# TypeScript
+*.tsbuildinfo
+
+# Clarinet / Stacks
+btcapphub-contracts/settings/Testnet.toml
+btcapphub-contracts/settings/Mainnet.toml
+btcapphub-contracts/.cache/
+btcapphub-contracts/deployments/default.testnet-plan.yaml
+btcapphub-contracts/deployments/default.mainnet-plan.yaml
+
+# OS
+.DS_Store
+Thumbs.db
